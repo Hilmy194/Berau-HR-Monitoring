@@ -16,12 +16,12 @@ import {
   ShieldCheck,
   Sparkles,
   CheckCircle2,
-  Users,
   LogOut,
   Lock,
   AlertCircle,
   XCircle,
 } from "lucide-react";
+import { ModuleHero } from "@/components/admin/hr-module-ui";
 import {
   Card,
   CardContent,
@@ -100,16 +100,9 @@ export default async function ChooseRolePage() {
   const userName = session.user.name || "Pengguna";
 
   return (
-    <div
-      className="min-h-screen bg-gradient-to-b from-slate-50 via-emerald-50/20 to-slate-100/60 text-slate-900 flex flex-col justify-between py-8 px-4 sm:px-6 lg:px-8 relative"
-      style={{
-        backgroundImage:
-          "radial-gradient(circle at 1px 1px, rgba(16, 185, 129, 0.08) 1px, transparent 0)",
-        backgroundSize: "28px 28px",
-      }}
-    >
+    <div className="min-h-screen bg-[hsl(210,40%,98%)] text-slate-900 flex flex-col justify-between py-6 px-4 sm:px-6 lg:px-8">
       {/* Top Brand Bar */}
-      <div className="max-w-6xl mx-auto w-full flex items-center justify-between pb-4 border-b border-emerald-900/10">
+      <div className="max-w-6xl mx-auto w-full flex items-center justify-between pb-4 border-b border-slate-200/80">
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white shadow-xs border border-slate-200 overflow-hidden p-1">
             <Image
@@ -122,7 +115,7 @@ export default async function ChooseRolePage() {
           </div>
           <div className="leading-tight">
             <span className="text-base font-extrabold tracking-tight text-slate-900">Harmoni</span>
-            <span className="text-[11px] font-semibold text-emerald-700 block">
+            <span className="text-[11px] font-semibold text-secondary block">
               PT Berau Coal &middot; HR Monitoring System
             </span>
           </div>
@@ -139,7 +132,7 @@ export default async function ChooseRolePage() {
             asChild
             variant="outline"
             size="sm"
-            className="border-slate-200 bg-white/80 hover:bg-slate-100 text-xs font-semibold text-slate-700 gap-1.5"
+            className="border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 gap-1.5 shadow-2xs"
           >
             <Link href="/signout">
               <LogOut className="h-3.5 w-3.5 text-slate-500" />
@@ -150,183 +143,177 @@ export default async function ChooseRolePage() {
       </div>
 
       {/* Main Content Area */}
-      <div className="max-w-5xl mx-auto w-full my-auto py-8 space-y-8">
-        {/* Title Header */}
-        <div className="text-center space-y-3.5">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-emerald-100 border border-emerald-300 text-emerald-800 text-xs font-bold shadow-2xs">
-            <Sparkles className="h-3.5 w-3.5 text-emerald-600" />
-            Multi-Role Gateway &middot; Pilih Perspektif Akses
-          </div>
+      <div className="max-w-6xl mx-auto w-full my-auto py-8 space-y-6">
+        {/* Module Hero - Harmoni Signature Style */}
+        <ModuleHero
+          eyebrow="Multi-Role Gateway"
+          title="Pilih Tampilan Sisi Akses"
+          description={`Selamat datang, ${userName}! Silakan tentukan peran dan perspektif kerja yang ingin Anda gunakan untuk sesi kerja ini:`}
+          icon={Sparkles}
+        />
 
-          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900">
-            Pilih Tampilan Sisi Akses
-          </h1>
-          <p className="text-slate-600 max-w-2xl mx-auto text-sm sm:text-base leading-relaxed">
-            Selamat datang, <strong className="text-emerald-800 font-bold">{userName}</strong>! Silakan tentukan peran yang ingin Anda gunakan untuk sesi kerja ini:
-          </p>
-        </div>
-
-        {/* 3 Role Options Grid - Harmoni Theme */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-2">
+        {/* 3 Role Options Grid - Harmoni Signature Card Pattern */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5 pt-1">
           {/* ========================================================================= */}
           {/* CARD 1: HR ADMINISTRATOR                                                  */}
           {/* ========================================================================= */}
-          <Card
-            className={`bg-white border rounded-2xl flex flex-col justify-between group overflow-hidden transition-all duration-300 ${isHrAdmin
-              ? "border-slate-200/90 shadow-sm hover:shadow-xl hover:border-slate-800"
-              : "border-slate-200/60 bg-slate-50/60 opacity-60 shadow-none cursor-not-allowed"
-              }`}
-          >
-            <CardHeader className="space-y-3 pb-4">
-              <div className="flex items-center justify-between">
-                <div
-                  className={`p-3 rounded-xl border transition-all ${isHrAdmin
-                    ? "bg-slate-100 text-slate-800 border-slate-200 group-hover:scale-105 group-hover:bg-slate-900 group-hover:text-emerald-400 group-hover:border-slate-800"
-                    : "bg-slate-100 text-slate-400 border-slate-200"
-                    }`}
-                >
-                  <Building2 className="h-6 w-6" />
-                </div>
-                <Badge
-                  className={`text-[10px] font-bold ${isHrAdmin
-                    ? "bg-slate-100 text-slate-800 border-slate-200"
-                    : "bg-slate-200 text-slate-500 border-slate-300"
-                    }`}
-                >
-                  {isHrAdmin ? "Akses Menyeluruh" : "Khusus HR Admin"}
-                </Badge>
-              </div>
-              <CardTitle
-                className={`text-xl font-bold transition-colors ${isHrAdmin ? "text-slate-900 group-hover:text-slate-950" : "text-slate-500"
-                  }`}
-              >
-                HR Administrator
-              </CardTitle>
-              <CardDescription className="text-slate-500 text-xs leading-relaxed">
-                Akses penuh mengelola seluruh talenta, suksesi, struktur organisasi, dan hak akses pengguna se-perusahaan.
-              </CardDescription>
-            </CardHeader>
-
-            <CardContent className="space-y-2.5 text-xs text-slate-600 pb-6">
-              <div className="flex items-center gap-2">
-                <CheckCircle2 className={`h-4 w-4 shrink-0 ${isHrAdmin ? "text-emerald-700" : "text-slate-400"}`} />
-                <span>Monitoring 48+ Karyawan Se-Perusahaan</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <CheckCircle2 className={`h-4 w-4 shrink-0 ${isHrAdmin ? "text-emerald-700" : "text-slate-400"}`} />
-                <span>Kelola Suksesi &amp; Mutasi Lintas Fungsi</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <CheckCircle2 className={`h-4 w-4 shrink-0 ${isHrAdmin ? "text-emerald-700" : "text-slate-400"}`} />
-                <span>User Management &amp; Hak Akses Menu</span>
-              </div>
-            </CardContent>
-
-            <CardFooter className="pt-4 border-t border-slate-100 bg-slate-50/50">
-              {isHrAdmin ? (
-                <Button
-                  asChild
-                  className="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold h-11 shadow-sm transition-all"
-                >
-                  <Link href="/admin" className="flex items-center justify-center gap-2">
-                    <span>Masuk sebagai HR Admin</span>
-                    <ArrowRight className="h-4 w-4 group-hover:translate-x-1 transition-transform" />
-                  </Link>
-                </Button>
-              ) : (
-                <Button disabled className="w-full bg-slate-200 text-slate-400 font-bold h-11 cursor-not-allowed">
-                  <Lock className="h-4 w-4 mr-2" />
-                  <span>Khusus HR Administrator</span>
-                </Button>
-              )}
-            </CardFooter>
-          </Card>
-
-          {/* ========================================================================= */}
-          {/* CARD 2: LEADER / ATASAN TIM                                               */}
-          {/* ========================================================================= */}
-          {isActualLeader ? (
-            <Card className="bg-white border-2 border-emerald-500 rounded-2xl shadow-md hover:shadow-2xl hover:border-emerald-600 transition-all duration-300 flex flex-col justify-between group relative overflow-hidden ring-4 ring-emerald-500/15">
-
-
+          {isHrAdmin ? (
+            <Card className="group overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs transition hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md flex flex-col justify-between">
               <CardHeader className="space-y-3 pb-4">
-                <div className="flex items-center justify-between">
-                  <div className="p-3 bg-emerald-600 text-white rounded-xl shadow-md shadow-emerald-600/30 group-hover:scale-105 transition-transform">
-                    <UserCheck className="h-6 w-6" />
+                <div className="flex items-start justify-between gap-4">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                    <Building2 className="h-5 w-5" />
                   </div>
-                  <Badge className="bg-emerald-100 text-emerald-800 border-emerald-300 text-[10px] font-bold">
-                    {directSubordinates.length} Anggota
-                  </Badge>
+                  <Badge variant="secondary">Akses Menyeluruh</Badge>
                 </div>
-                <CardTitle className="text-xl font-bold text-slate-900 group-hover:text-emerald-700 transition-colors">
-                  Leader / Atasan Tim
+                <CardTitle className="pt-2 text-lg font-bold text-slate-900 group-hover:text-primary transition-colors">
+                  HR Administrator
                 </CardTitle>
-                <CardDescription className="text-slate-500 text-xs leading-relaxed">
-                  Fokus meninjau keselarasan IDP anggota langsung, penyesuaian kriteria AI, dan persetujuan pengajuan training.
+                <CardDescription className="text-xs sm:text-sm text-slate-500 leading-relaxed">
+                  Akses penuh mengelola seluruh talenta, suksesi, struktur organisasi, dan hak akses pengguna se-perusahaan.
                 </CardDescription>
               </CardHeader>
 
-              <CardContent className="space-y-2.5 text-xs text-slate-600 pb-6">
+              <CardContent className="space-y-2.5 text-xs text-slate-600 pb-5">
                 <div className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-600 font-bold shrink-0" />
-                  <span className="font-medium text-slate-800">
-                    {directSubordinates.length} Anggota di Divisi Anda
-                  </span>
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-primary" />
+                  <span>Monitoring 48+ Karyawan Se-Perusahaan</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-600 font-bold shrink-0" />
-                  <span>Approval Pengajuan Training (TNA Fiori)</span>
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-primary" />
+                  <span>Kelola Suksesi &amp; Mutasi Lintas Fungsi</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-600 font-bold shrink-0" />
-                  <span>Edit &amp; Sesuaikan IDP Rekomendasi AI</span>
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-primary" />
+                  <span>User Management &amp; Hak Akses Menu</span>
                 </div>
               </CardContent>
 
-              <CardFooter className="pt-4 border-t border-emerald-100 bg-emerald-50/40">
+              <CardFooter className="pt-3 border-t border-slate-100 bg-slate-50/50">
                 <Button
                   asChild
-                  className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold h-11 shadow-md shadow-emerald-600/30 transition-all"
+                  variant="outline"
+                  className="w-full justify-between h-11 border-slate-200 bg-white hover:bg-slate-50 hover:text-primary hover:border-primary/50 text-slate-800 font-bold text-xs sm:text-sm shadow-2xs group"
                 >
-                  <Link href="/learning/idp?role=leader" className="flex items-center justify-center gap-2">
-                    <span>Masuk sebagai Leader</span>
-                    <ArrowRight className="h-4 w-4 group-hover:translate-x-1 transition-transform" />
+                  <Link href="/admin">
+                    <span>Masuk sebagai HR Admin</span>
+                    <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
                   </Link>
                 </Button>
               </CardFooter>
             </Card>
           ) : (
-            <Card className="bg-slate-50/70 border border-slate-200/90 rounded-2xl flex flex-col justify-between overflow-hidden opacity-75 shadow-xs">
-              <div className="bg-slate-200 text-slate-600 text-[11px] font-semibold text-center py-1.5 tracking-wider uppercase flex items-center justify-center gap-1.5">
-                <Lock className="h-3 w-3 text-slate-500" />
-                <span>Bukan Atasan di SO</span>
-              </div>
-
+            <Card className="overflow-hidden rounded-2xl border-slate-200 bg-slate-50/70 opacity-60 select-none flex flex-col justify-between">
               <CardHeader className="space-y-3 pb-4">
-                <div className="flex items-center justify-between">
-                  <div className="p-3 bg-slate-200 text-slate-500 rounded-xl">
-                    <UserCheck className="h-6 w-6" />
+                <div className="flex items-start justify-between gap-4">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-200 text-slate-500">
+                    <Building2 className="h-5 w-5" />
                   </div>
-                  <Badge variant="outline" className="border-slate-300 text-slate-500 text-[10px] font-semibold">
-                    0 Anggota di SO
+                  <Badge variant="outline" className="border-amber-300 bg-amber-50 text-amber-700 text-[10px] gap-1">
+                    <Lock className="h-3 w-3" /> Terkunci
                   </Badge>
                 </div>
-                <CardTitle className="text-xl font-bold text-slate-600">
+                <CardTitle className="pt-2 text-lg font-bold text-slate-700 line-through decoration-slate-400">
+                  HR Administrator
+                </CardTitle>
+                <CardDescription className="text-xs sm:text-sm text-slate-500 leading-relaxed">
+                  Akses khusus bagi tim Human Resources dan administrator sistem perusahaan.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-2.5 text-xs text-slate-400 pb-5">
+                <div className="flex items-center gap-2">
+                  <XCircle className="h-4 w-4 shrink-0 text-slate-400" />
+                  <span>Bukan role Super Admin / HR Admin</span>
+                </div>
+              </CardContent>
+              <CardFooter className="pt-3 border-t border-slate-200 bg-slate-100/60">
+                <Button disabled variant="outline" className="w-full justify-between h-11 border-slate-200 text-slate-400 cursor-not-allowed">
+                  <span>Khusus HR Administrator</span>
+                  <Lock className="h-4 w-4" />
+                </Button>
+              </CardFooter>
+            </Card>
+          )}
+
+          {/* ========================================================================= */}
+          {/* CARD 2: LEADER / ATASAN TIM                                               */}
+          {/* ========================================================================= */}
+          {isActualLeader ? (
+            <Card className="group overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs transition hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md flex flex-col justify-between">
+              <CardHeader className="space-y-3 pb-4">
+                <div className="flex items-start justify-between gap-4">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                    <UserCheck className="h-5 w-5" />
+                  </div>
+                  <Badge variant="secondary">
+                    {directSubordinates.length} Bawahan di SO
+                  </Badge>
+                </div>
+                <CardTitle className="pt-2 text-lg font-bold text-slate-900 group-hover:text-primary transition-colors">
                   Leader / Atasan Tim
                 </CardTitle>
-                <CardDescription className="text-slate-500 text-xs leading-relaxed">
+                <CardDescription className="text-xs sm:text-sm text-slate-500 leading-relaxed">
+                  Fokus meninjau keselarasan IDP anggota langsung, penyesuaian kriteria AI, dan persetujuan pengajuan training.
+                </CardDescription>
+              </CardHeader>
+
+              <CardContent className="space-y-2.5 text-xs text-slate-600 pb-5">
+                <div className="flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-primary shrink-0" />
+                  <span className="font-medium text-slate-800">
+                    {directSubordinates.length} Anggota Tim di Divisi Anda
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-primary shrink-0" />
+                  <span>Approval Pengajuan Training (TNA Fiori)</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-primary shrink-0" />
+                  <span>Review &amp; Approval IDP Rekomendasi</span>
+                </div>
+              </CardContent>
+
+              <CardFooter className="pt-3 border-t border-slate-100 bg-slate-50/50">
+                <Button
+                  asChild
+                  variant="outline"
+                  className="w-full justify-between h-11 border-slate-200 bg-white hover:bg-slate-50 hover:text-primary hover:border-primary/50 text-slate-800 font-bold text-xs sm:text-sm shadow-2xs group"
+                >
+                  <Link href="/learning/idp?role=leader">
+                    <span>Masuk sebagai Leader</span>
+                    <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                  </Link>
+                </Button>
+              </CardFooter>
+            </Card>
+          ) : (
+            <Card className="overflow-hidden rounded-2xl border-slate-200 bg-slate-50/70 opacity-60 select-none flex flex-col justify-between">
+              <CardHeader className="space-y-3 pb-4">
+                <div className="flex items-start justify-between gap-4">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-200 text-slate-500">
+                    <UserCheck className="h-5 w-5" />
+                  </div>
+                  <Badge variant="outline" className="border-amber-300 bg-amber-50 text-amber-700 text-[10px] gap-1">
+                    <Lock className="h-3 w-3" /> 0 Bawahan di SO
+                  </Badge>
+                </div>
+                <CardTitle className="pt-2 text-lg font-bold text-slate-700 line-through decoration-slate-400">
+                  Leader / Atasan Tim
+                </CardTitle>
+                <CardDescription className="text-xs sm:text-sm text-slate-500 leading-relaxed">
                   Menu ini khusus diperuntukkan bagi atasan tim yang memiliki anggota langsung di Struktur Organisasi (SO).
                 </CardDescription>
               </CardHeader>
 
-              <CardContent className="space-y-2.5 text-xs text-slate-500 pb-6">
+              <CardContent className="space-y-2.5 text-xs text-slate-500 pb-5">
                 <div className="flex items-center gap-2 text-slate-500">
                   <XCircle className="h-4 w-4 text-slate-400 shrink-0" />
                   <span>Tidak tercatat sebagai atasan di data SO</span>
                 </div>
                 <div className="flex items-center gap-2 text-slate-500">
                   <XCircle className="h-4 w-4 text-slate-400 shrink-0" />
-                  <span>Tidak memiliki anggota langsung</span>
+                  <span>Tidak memiliki staf bawahan langsung</span>
                 </div>
                 <div className="flex items-center gap-2 text-slate-400">
                   <AlertCircle className="h-4 w-4 text-slate-400 shrink-0" />
@@ -334,13 +321,14 @@ export default async function ChooseRolePage() {
                 </div>
               </CardContent>
 
-              <CardFooter className="pt-4 border-t border-slate-200 bg-slate-100/60">
+              <CardFooter className="pt-3 border-t border-slate-200 bg-slate-100/60">
                 <Button
                   disabled
-                  className="w-full bg-slate-200 text-slate-500 font-bold h-11 cursor-not-allowed shadow-none"
+                  variant="outline"
+                  className="w-full justify-between h-11 border-slate-200 text-slate-400 cursor-not-allowed"
                 >
-                  <Lock className="h-4 w-4 mr-2 text-slate-400" />
-                  <span>Bukan Atasan (Tidak Ada Anggota)</span>
+                  <span>Bukan Atasan (Tidak Ada Bawahan)</span>
+                  <Lock className="h-4 w-4" />
                 </Button>
               </CardFooter>
             </Card>
@@ -349,20 +337,20 @@ export default async function ChooseRolePage() {
           {/* ========================================================================= */}
           {/* CARD 3: KARYAWAN                                                          */}
           {/* ========================================================================= */}
-          <Card className="bg-white border border-slate-200/90 rounded-2xl shadow-sm hover:shadow-xl hover:border-teal-600 transition-all duration-300 flex flex-col justify-between group overflow-hidden">
+          <Card className="group overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs transition hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md flex flex-col justify-between">
             <CardHeader className="space-y-3 pb-4">
-              <div className="flex items-center justify-between">
-                <div className="p-3 bg-teal-50 text-teal-800 rounded-xl border border-teal-200 group-hover:scale-105 group-hover:bg-teal-700 group-hover:text-white transition-all">
-                  <User className="h-6 w-6" />
+              <div className="flex items-start justify-between gap-4">
+                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                  <User className="h-5 w-5" />
                 </div>
-                <Badge className="bg-teal-50 text-teal-800 border-teal-200 text-[10px] font-bold">
-                  {employeeInDakar ? "Karyawan Terdaftar" : "Portal Mandiri"}
+                <Badge variant="secondary">
+                  {employeeInDakar ? "Karyawan Aktif" : "Portal Mandiri"}
                 </Badge>
               </div>
-              <CardTitle className="text-xl font-bold text-slate-900 group-hover:text-teal-800 transition-colors">
+              <CardTitle className="pt-2 text-lg font-bold text-slate-900 group-hover:text-primary transition-colors">
                 Karyawan ({userName})
               </CardTitle>
-              <CardDescription className="text-slate-500 text-xs leading-relaxed">
+              <CardDescription className="text-xs sm:text-sm text-slate-500 leading-relaxed">
                 {employeeInDakar ? (
                   <span>
                     {employeeInDakar.currentPosition} &middot; {employeeInDakar.department}
@@ -375,29 +363,30 @@ export default async function ChooseRolePage() {
               </CardDescription>
             </CardHeader>
 
-            <CardContent className="space-y-2.5 text-xs text-slate-600 pb-6">
+            <CardContent className="space-y-2.5 text-xs text-slate-600 pb-5">
               <div className="flex items-center gap-2">
-                <CheckCircle2 className="h-4 w-4 text-teal-700 shrink-0" />
+                <CheckCircle2 className="h-4 w-4 text-primary shrink-0" />
                 <span>Katalog Training STEM &amp; Non-STEM</span>
               </div>
               <div className="flex items-center gap-2">
-                <CheckCircle2 className="h-4 w-4 text-teal-700 shrink-0" />
+                <CheckCircle2 className="h-4 w-4 text-primary shrink-0" />
                 <span>Form Usulan Pelatihan (100% Dropdown)</span>
               </div>
               <div className="flex items-center gap-2">
-                <CheckCircle2 className="h-4 w-4 text-teal-700 shrink-0" />
+                <CheckCircle2 className="h-4 w-4 text-primary shrink-0" />
                 <span>Status Verifikasi &amp; Catatan Atasan</span>
               </div>
             </CardContent>
 
-            <CardFooter className="pt-4 border-t border-slate-100 bg-slate-50/50">
+            <CardFooter className="pt-3 border-t border-slate-100 bg-slate-50/50">
               <Button
                 asChild
-                className="w-full bg-teal-700 hover:bg-teal-800 text-white font-bold h-11 shadow-sm transition-all"
+                variant="outline"
+                className="w-full justify-between h-11 border-slate-200 bg-white hover:bg-slate-50 hover:text-primary hover:border-primary/50 text-slate-800 font-bold text-xs sm:text-sm shadow-2xs group"
               >
-                <Link href="/trainings" className="flex items-center justify-center gap-2">
+                <Link href="/trainings">
                   <span>Masuk sebagai Karyawan</span>
-                  <ArrowRight className="h-4 w-4 group-hover:translate-x-1 transition-transform" />
+                  <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
                 </Link>
               </Button>
             </CardFooter>
@@ -405,8 +394,8 @@ export default async function ChooseRolePage() {
         </div>
 
         {/* Footer Guidance Note */}
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-4 text-center text-xs text-emerald-950 flex items-center justify-center gap-2 shadow-2xs">
-          <ShieldCheck className="h-4.5 w-4.5 text-emerald-700 shrink-0" />
+        <div className="rounded-xl border border-slate-200/80 bg-white p-4 text-center text-xs text-slate-600 flex items-center justify-center gap-2 shadow-2xs">
+          <ShieldCheck className="h-4.5 w-4.5 text-primary shrink-0" />
           <span>
             <strong>Informasi Akses:</strong> Anda dapat berganti perspektif peran kapan saja selama sesi kerja aktif melalui menu akun profil di pojok kanan atas layar (&quot;Ganti Peran&quot;).
           </span>

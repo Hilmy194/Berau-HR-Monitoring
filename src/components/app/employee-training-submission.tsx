@@ -224,48 +224,45 @@ export function EmployeeTrainingSubmission({
       {/* ========================================================================= */}
       {/* 1. HEADER PROFILE & SUMMARY                                               */}
       {/* ========================================================================= */}
-      <div
-        className="rounded-2xl border border-emerald-950/40 shadow-md text-white p-5 relative overflow-hidden bg-[#003829]"
-        style={{
-          backgroundColor: "#003829",
-          backgroundImage: "linear-gradient(135deg, #003829 0%, #064032 45%, #0f241d 100%)",
-          color: "#ffffff",
-        }}
-      >
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-5 relative z-10">
-          <div className="space-y-2">
+      <section className="relative w-full overflow-hidden rounded-[1.75rem] bg-slate-950 px-6 py-7 text-white shadow-xl sm:px-8 sm:py-8">
+        {/* Glow ambient blurs */}
+        <div className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full bg-primary/20 blur-3xl" />
+        <div className="pointer-events-none absolute bottom-0 left-1/3 h-28 w-72 bg-emerald-400/10 blur-3xl" />
+
+        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="space-y-3">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
-                Portal Pembelajaran Karyawan
-              </span>
+              <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.2em] text-primary">
+                <GraduationCap className="h-4 w-4" /> Portal Pembelajaran Karyawan
+              </p>
               {employeeInfo.isNonEmployee ? (
-                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-500/20 text-amber-300 border border-amber-400/40">
+                <Badge variant="outline" className="border-amber-400/40 bg-amber-500/15 text-amber-300 text-[10px]">
                   Mode Administrator (Non-Karyawan Dakar)
-                </span>
+                </Badge>
               ) : (
-                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-white/10 text-emerald-100 border border-white/20">
+                <Badge variant="secondary" className="text-[10px]">
                   TNA SAP Fiori Integration 2026
-                </span>
+                </Badge>
               )}
             </div>
 
-            <h1 className="text-2xl font-extrabold tracking-tight text-white">
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
               {employeeInfo.name}
             </h1>
 
-            <p className="text-xs sm:text-sm text-emerald-100/90 flex flex-wrap items-center gap-2 sm:gap-3">
+            <p className="text-xs sm:text-sm text-slate-300 flex flex-wrap items-center gap-2 sm:gap-3">
               <span>
-                NIK: <strong className="text-white font-bold">{employeeInfo.nik}</strong>
+                NIK: <strong className="text-white font-semibold">{employeeInfo.nik}</strong>
               </span>
-              <span>•</span>
-              <span className="font-medium text-emerald-50">{employeeInfo.position}</span>
-              <span>•</span>
-              <span className="text-emerald-200/90">{employeeInfo.department}</span>
+              <span className="text-slate-600">•</span>
+              <span className="font-medium text-slate-200">{employeeInfo.position}</span>
+              <span className="text-slate-600">•</span>
+              <span className="text-slate-400">{employeeInfo.department}</span>
             </p>
 
             {employeeInfo.isNonEmployee && (
-              <p className="inline-flex items-start gap-2 text-[11px] text-amber-200/90 bg-amber-950/40 border border-amber-400/30 px-3 py-1.5 rounded-lg max-w-xl">
-                <Info className="h-3.5 w-3.5 shrink-0 mt-0.5 text-amber-300" />
+              <p className="inline-flex items-start gap-2 text-xs text-amber-200 bg-amber-950/40 border border-amber-500/30 px-3.5 py-2 rounded-xl max-w-xl leading-relaxed">
+                <Info className="h-4 w-4 shrink-0 mt-0.5 text-amber-400" />
                 <span>
                   Akun Anda tidak tercatat di daftar karyawan aktif (Dakar), sehingga rekomendasi IDP fiktif dinonaktifkan. Anda dapat melihat dan mengajukan pelatihan melalui <strong>Katalog Pelatihan</strong>.
                 </span>
@@ -273,28 +270,28 @@ export function EmployeeTrainingSubmission({
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-4 sm:gap-5 border-t md:border-t-0 md:border-l border-emerald-800/80 pt-4 md:pt-0 md:pl-6 shrink-0">
+          <div className="flex flex-wrap items-center gap-4 sm:gap-6 border-t md:border-t-0 md:border-l border-slate-800 pt-4 md:pt-0 md:pl-6 shrink-0">
             <div className="text-left md:text-right">
-              <p className="text-[11px] text-emerald-200/70 font-semibold uppercase tracking-wider">
+              <p className="text-[11px] text-slate-400 font-semibold uppercase tracking-wider">
                 Menunggu Approval
               </p>
               <div className="flex items-baseline gap-1.5 mt-0.5 md:justify-end">
-                <span className="text-2xl font-bold text-amber-300 tabular-nums">{pendingRequestsCount}</span>
-                <span className="text-xs text-emerald-100/80">pengajuan</span>
+                <span className="text-2xl sm:text-3xl font-bold text-amber-400 tabular-nums">{pendingRequestsCount}</span>
+                <span className="text-xs text-slate-400">pengajuan</span>
               </div>
             </div>
-            <div className="text-left md:text-right pl-4 border-l border-emerald-800/80">
-              <p className="text-[11px] text-emerald-200/70 font-semibold uppercase tracking-wider">
+            <div className="text-left md:text-right pl-4 sm:pl-6 border-l border-slate-800">
+              <p className="text-[11px] text-slate-400 font-semibold uppercase tracking-wider">
                 Disetujui Atasan
               </p>
               <div className="flex items-baseline gap-1.5 mt-0.5 md:justify-end">
-                <span className="text-2xl font-bold text-emerald-300 tabular-nums">{approvedRequestsCount}</span>
-                <span className="text-xs text-emerald-100/80">siap registrasi</span>
+                <span className="text-2xl sm:text-3xl font-bold text-emerald-400 tabular-nums">{approvedRequestsCount}</span>
+                <span className="text-xs text-slate-400">siap registrasi</span>
               </div>
             </div>
           </div>
         </div>
-      </div>
+      </section>
 
       {/* ========================================================================= */}
       {/* 2. NAVIGATION TABS                                                        */}

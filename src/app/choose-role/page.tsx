@@ -286,7 +286,7 @@ export default async function ChooseRolePage() {
 
               <div className="relative pt-3 border-t border-white/5 group-hover:border-slate-950/10 flex items-center justify-between">
                 <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-0.5 border border-white/15 text-[10px] font-semibold text-white group-hover:border-slate-950/20 group-hover:bg-slate-950/15 group-hover:text-slate-950">
-                  {directSubordinates.length} Bawahan di SO
+                  {directSubordinates.length} Anggota di SO
                 </span>
                 <span className="text-xs font-bold text-primary group-hover:text-slate-950 flex items-center gap-1">
                   Masuk sebagai Leader &rarr;
@@ -324,12 +324,12 @@ export default async function ChooseRolePage() {
                 </div>
                 <div className="flex items-center gap-2 text-xs text-slate-500">
                   <XCircle className="h-3.5 w-3.5 text-slate-600 shrink-0" />
-                  <span>Tidak memiliki staf bawahan langsung</span>
+                  <span>Tidak memiliki anggota langsung</span>
                 </div>
               </div>
               <div className="relative pt-3 border-t border-white/5 flex items-center justify-between">
                 <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-0.5 border border-white/10 text-[10px] text-slate-500">
-                  0 Bawahan di SO
+                  0 Anggota di SO
                 </span>
                 <span className="text-xs font-semibold text-slate-500 flex items-center gap-1">
                   <Lock className="h-3 w-3" /> Akses Terkunci

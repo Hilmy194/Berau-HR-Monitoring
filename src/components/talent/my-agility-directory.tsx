@@ -716,8 +716,8 @@ export function MyAgilityDirectory({ data }: MyAgilityDirectoryProps) {
                     <th className="px-4 py-3.5 text-center w-12">No</th>
                     <th className="px-4 py-3.5">Nama Atasan / Supervisor</th>
                     <th className="px-4 py-3.5">Departemen &amp; Divisi</th>
-                    <th className="px-4 py-3.5 text-center">Total Bawahan</th>
-                    <th className="px-4 py-3.5 text-center">Bawahan Isi Aspirasi</th>
+                    <th className="px-4 py-3.5 text-center">Total Anggota</th>
+                    <th className="px-4 py-3.5 text-center">Anggota Isi Aspirasi</th>
                     <th className="px-4 py-3.5 text-center">Review Selesai</th>
                     <th className="px-4 py-3.5 w-44">Progress Review</th>
                     <th className="px-4 py-3.5 text-center">Status</th>

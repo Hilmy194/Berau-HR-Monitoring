@@ -424,7 +424,7 @@ export function IdpDirectory({
             <h3 className="text-sm font-semibold text-slate-900">Daftar IDP Karyawan</h3>
             <p className="mt-0.5 text-xs text-slate-500">
               {filteredSections.length} dari {totalEmployees} karyawan
-              {canApprove ? " · Anda dapat mengelola IDP dan menyetujui pengajuan training bawahan." : " · Mode monitoring (hanya lihat)."}
+              {canApprove ? " · Anda dapat mengelola IDP dan menyetujui pengajuan training anggota." : " · Mode monitoring (hanya lihat)."}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
@@ -633,7 +633,7 @@ export function IdpDirectory({
               {reviewDecision === "APPROVED_BY_LEADER" ? (
                 <>
                   <CheckCircle2 className="h-5 w-5 text-emerald-600" />
-                  Persetujuan Pelatihan Bawahan
+                  Persetujuan Pelatihan Anggota
                 </>
               ) : (
                 <>

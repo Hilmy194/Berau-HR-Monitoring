@@ -141,7 +141,7 @@ export default async function ChooseRolePage() {
             size="sm"
             className="border-slate-200 bg-white/80 hover:bg-slate-100 text-xs font-semibold text-slate-700 gap-1.5"
           >
-            <Link href="/api/auth/signout">
+            <Link href="/signout">
               <LogOut className="h-3.5 w-3.5 text-slate-500" />
               <span>Keluar</span>
             </Link>
@@ -262,7 +262,7 @@ export default async function ChooseRolePage() {
                   Leader / Atasan Tim
                 </CardTitle>
                 <CardDescription className="text-slate-500 text-xs leading-relaxed">
-                  Fokus meninjau keselarasan IDP staf bawahan langsung, penyesuaian kriteria AI, dan persetujuan pengajuan training.
+                  Fokus meninjau keselarasan IDP anggota langsung, penyesuaian kriteria AI, dan persetujuan pengajuan training.
                 </CardDescription>
               </CardHeader>
 
@@ -270,7 +270,7 @@ export default async function ChooseRolePage() {
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className="h-4 w-4 text-emerald-600 font-bold shrink-0" />
                   <span className="font-medium text-slate-800">
-                    {directSubordinates.length} Staf Bawahan di Divisi Anda
+                    {directSubordinates.length} Anggota di Divisi Anda
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
@@ -308,14 +308,14 @@ export default async function ChooseRolePage() {
                     <UserCheck className="h-6 w-6" />
                   </div>
                   <Badge variant="outline" className="border-slate-300 text-slate-500 text-[10px] font-semibold">
-                    0 Bawahan di SO
+                    0 Anggota di SO
                   </Badge>
                 </div>
                 <CardTitle className="text-xl font-bold text-slate-600">
                   Leader / Atasan Tim
                 </CardTitle>
                 <CardDescription className="text-slate-500 text-xs leading-relaxed">
-                  Menu ini khusus diperuntukkan bagi atasan tim yang memiliki staf bawahan langsung di Struktur Organisasi (SO).
+                  Menu ini khusus diperuntukkan bagi atasan tim yang memiliki anggota langsung di Struktur Organisasi (SO).
                 </CardDescription>
               </CardHeader>
 
@@ -326,7 +326,7 @@ export default async function ChooseRolePage() {
                 </div>
                 <div className="flex items-center gap-2 text-slate-500">
                   <XCircle className="h-4 w-4 text-slate-400 shrink-0" />
-                  <span>Tidak memiliki staf bawahan langsung</span>
+                  <span>Tidak memiliki anggota langsung</span>
                 </div>
                 <div className="flex items-center gap-2 text-slate-400">
                   <AlertCircle className="h-4 w-4 text-slate-400 shrink-0" />
@@ -340,7 +340,7 @@ export default async function ChooseRolePage() {
                   className="w-full bg-slate-200 text-slate-500 font-bold h-11 cursor-not-allowed shadow-none"
                 >
                   <Lock className="h-4 w-4 mr-2 text-slate-400" />
-                  <span>Bukan Atasan (Tidak Ada Bawahan)</span>
+                  <span>Bukan Atasan (Tidak Ada Anggota)</span>
                 </Button>
               </CardFooter>
             </Card>

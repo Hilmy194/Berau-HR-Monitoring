@@ -1,10 +1,8 @@
 "use client";
 
-import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { signOut } from "next-auth/react";
-import { ChevronDown, Loader2, LogOut, Settings, ShieldCheck, User, UserCircle } from "lucide-react";
+import { ChevronDown, LogOut, Settings, ShieldCheck, UserCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -27,19 +25,6 @@ interface AdminHeaderProps {
 }
 
 export function AdminHeader({ user, roleLabel, firstName, isSuper }: AdminHeaderProps) {
-  const [isLoggingOut, setIsLoggingOut] = useState(false);
-
-  const handleSignOut = async () => {
-    if (isLoggingOut) return;
-    setIsLoggingOut(true);
-    try {
-      await signOut({ callbackUrl: "/login", redirect: true });
-    } catch (error) {
-      console.error("Logout failed:", error);
-      setIsLoggingOut(false);
-    }
-  };
-
   return (
     <header className="sticky top-0 z-40 w-full border-b border-white/10 bg-slate-950/80 backdrop-blur-md transition-all duration-200">
       <div className="mx-auto flex w-full max-w-7xl items-center justify-between px-4 py-2 sm:px-6 sm:py-2.5 lg:px-8">
@@ -135,17 +120,14 @@ export function AdminHeader({ user, roleLabel, firstName, isSuper }: AdminHeader
 
               <DropdownMenuSeparator className="bg-white/10" />
 
-              <DropdownMenuItem
-                onClick={handleSignOut}
-                disabled={isLoggingOut}
-                className="flex cursor-pointer items-center gap-2 text-xs font-medium text-rose-400 hover:text-rose-300 hover:bg-rose-950/40 focus:bg-rose-950/40 focus:text-rose-300"
-              >
-                {isLoggingOut ? (
-                  <Loader2 className="h-4 w-4 animate-spin text-rose-400" />
-                ) : (
+              <DropdownMenuItem asChild>
+                <Link
+                  href="/signout"
+                  className="flex cursor-pointer items-center gap-2 text-xs font-medium text-rose-400 hover:text-rose-300 hover:bg-rose-950/40 focus:bg-rose-950/40 focus:text-rose-300"
+                >
                   <LogOut className="h-4 w-4 text-rose-400" />
-                )}
-                <span>Keluar (Sign Out)</span>
+                  <span>Keluar (Sign Out)</span>
+                </Link>
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>

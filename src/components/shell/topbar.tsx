@@ -1,6 +1,5 @@
 "use client";
 
-import { signOut } from "next-auth/react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
 import type { MouseEvent } from "react";
@@ -151,11 +150,13 @@ export function Topbar({ user, items, onNavigate }: TopbarProps) {
               </Link>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem
-              onClick={() => void signOut({ callbackUrl: "/login", redirect: true })}
-              className="cursor-pointer text-destructive focus:text-destructive"
-            >
-              <LogOut className="h-4 w-4" /> Sign Out
+            <DropdownMenuItem asChild>
+              <Link
+                href="/signout"
+                className="cursor-pointer text-destructive focus:text-destructive"
+              >
+                <LogOut className="h-4 w-4" /> Sign Out
+              </Link>
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

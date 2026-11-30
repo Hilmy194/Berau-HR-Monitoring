@@ -173,7 +173,7 @@ export default async function AdminModuleSelectionPage() {
           <IntegrationSyncCard />
         </div>
 
-        {/* 7 Module Cards: Balanced 4x2 Grid on Desktop */}
+        {/* 7 Module Cards: Balanced Uniform Grid on Desktop */}
         <div className="grid flex-1 gap-4 sm:gap-5 md:grid-cols-2 lg:grid-cols-4 lg:auto-rows-fr content-center">
           {modules.map((module) => {
             const permitted = isWorkspacePermitted(
@@ -181,13 +181,12 @@ export default async function AdminModuleSelectionPage() {
               session.user.role,
               session.user.allowedRoutes
             );
-            const spanClasses = module.id === "dashboard" ? "md:col-span-2 lg:col-span-2" : "";
 
             if (!permitted) {
               return (
                 <div
                   key={module.href}
-                  className={`relative flex flex-col justify-between overflow-hidden rounded-2xl border border-white/5 bg-slate-900/40 p-5 sm:p-5.5 opacity-45 select-none min-h-[172px] lg:max-h-[240px] ${spanClasses}`}
+                  className="relative flex flex-col justify-between overflow-hidden rounded-2xl border border-white/5 bg-slate-900/40 p-5 sm:p-5.5 opacity-45 select-none min-h-[172px] lg:max-h-[240px]"
                 >
                   <span className="pointer-events-none absolute -bottom-4 -right-1 text-5xl sm:text-6xl font-black text-white/[0.01]">
                     {module.number}
@@ -249,7 +248,7 @@ export default async function AdminModuleSelectionPage() {
               <Link
                 key={module.href}
                 href={targetHref}
-                className={`group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-white/10 bg-slate-900/80 p-5 sm:p-5.5 shadow-lg shadow-black/20 outline-none transition-all duration-200 hover:border-primary hover:bg-primary hover:shadow-[0_12px_36px_rgba(109,209,59,0.22)] focus-visible:border-primary focus-visible:bg-primary min-h-[172px] lg:max-h-[240px] ${spanClasses}`}
+                className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-white/10 bg-slate-900/80 p-5 sm:p-5.5 shadow-lg shadow-black/20 outline-none transition-all duration-200 hover:border-primary hover:bg-primary hover:shadow-[0_12px_36px_rgba(109,209,59,0.22)] focus-visible:border-primary focus-visible:bg-primary min-h-[172px] lg:max-h-[240px]"
               >
                 <span className="pointer-events-none absolute -bottom-4 -right-1 text-5xl sm:text-6xl font-black text-white/[0.025] transition-colors duration-200 group-hover:text-slate-950/[0.06]">
                   {module.number}

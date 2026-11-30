@@ -411,7 +411,7 @@ export default async function LearningIdpPage({
                   Mode Atasan Aktif: {activeLeaderName} &middot; {activeLeaderPosition} ({activeLeaderDivision})
                 </span>
                 <p className="text-[11px] text-emerald-700/90 mt-0.5">
-                  Menampilkan {employeeSections.length} dari {directSubordinatesFromSO.length} bawahan langsung yang sudah memiliki IDP AI (Succession, Current Gap, atau Career Path).
+                  Menampilkan {employeeSections.length} dari {directSubordinatesFromSO.length} anggota langsung yang sudah memiliki IDP AI (Succession, Current Gap, atau Career Path).
                 </p>
               </div>
             </div>
@@ -434,7 +434,7 @@ export default async function LearningIdpPage({
                 Tidak Terdaftar sebagai Atasan Tim di SO
               </h3>
               <p className="text-xs text-slate-600 leading-relaxed">
-                Akun Anda (<strong>{session.user.name}</strong> &middot; {session.user.email}) tidak tercatat memiliki staf bawahan langsung pada data Struktur Organisasi (SO) Dakar.
+                Akun Anda (<strong>{session.user.name}</strong> &middot; {session.user.email}) tidak tercatat memiliki anggota langsung pada data Struktur Organisasi (SO) Dakar.
               </p>
             </div>
             <div className="pt-2 flex flex-wrap items-center justify-center gap-3">

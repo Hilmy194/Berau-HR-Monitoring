@@ -305,7 +305,7 @@ export const CADENCE_DEVELOPMENT_PROGRAMS: CadenceScheduleItem[] = [
     pax: 250,
     targetAudience: "Senior Staff & Supervisor Tingkat Madya (Golongan 4A - 4D)",
     vendorOrProvider: "Corporate University & TechConnect GO WIN",
-    description: "Continuous improvement project, cost awareness, coaching bawahannya, dan budaya kolaborasi berkinerja tinggi.",
+    description: "Continuous improvement project, cost awareness, coaching anggotanya, dan budaya kolaborasi berkinerja tinggi.",
     activeMonths: ["2027-06", "2027-07", "2027-08", "2027-09", "2027-10", "2027-11", "2027-12"],
     colorTone: "emerald",
   },

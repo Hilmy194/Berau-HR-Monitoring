@@ -209,7 +209,7 @@ export function PositionEditModal({
   async function handleDelete() {
     if (!initialData?.id) return;
     const confirmDelete = window.confirm(
-      `Apakah Anda yakin ingin menonaktifkan posisi "${positionName}" (${currentHolder})? Bawahan dari posisi ini akan dialihkan ke atasannya.`,
+      `Apakah Anda yakin ingin menonaktifkan posisi "${positionName}" (${currentHolder})? Anggota dari posisi ini akan dialihkan ke atasannya.`,
     );
     if (!confirmDelete) return;
 

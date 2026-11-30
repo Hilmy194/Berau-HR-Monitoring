@@ -804,12 +804,12 @@ function TopDownOrgNode({
                 {isExpanded ? (
                   <>
                     <ChevronUp className="h-3 w-3" />
-                    <span>{node.children.length} Bawahan</span>
+                    <span>{node.children.length} Anggota</span>
                   </>
                 ) : (
                   <>
                     <ChevronDown className="h-3 w-3" />
-                    <span>+{node.children.length} Bawahan ({node.totalSubordinatesCount} tim)</span>
+                    <span>+{node.children.length} Anggota ({node.totalSubordinatesCount} tim)</span>
                   </>
                 )}
               </button>

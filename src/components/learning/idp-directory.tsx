@@ -231,6 +231,64 @@ export function IdpDirectory({
     );
   };
 
+  const handleActivityDeleted = (employeePersonnelNumber: string, activityKey: string) => {
+    const isCustom = activityKey.startsWith("CUSTOM:");
+    if (!isCustom) {
+      // Override AI baseline dihapus: muat ulang data server untuk mereset ke baseline AI asli
+      router.refresh();
+      return;
+    }
+
+    const filterOut = (list: IdpActivityWithAlignment[]) =>
+      list.filter((act) => act.activityKey !== activityKey);
+
+    setSelectedEmployee((prev) => {
+      if (!prev || prev.profileId !== employeePersonnelNumber) return prev;
+      return {
+        ...prev,
+        candidateTargets: prev.candidateTargets?.map((t) => ({
+          ...t,
+          activities: filterOut(t.activities),
+        })),
+        candidateTarget: prev.candidateTarget
+          ? { ...prev.candidateTarget, activities: filterOut(prev.candidateTarget.activities) }
+          : prev.candidateTarget,
+        currentGapTarget: {
+          ...prev.currentGapTarget,
+          activities: filterOut(prev.currentGapTarget.activities),
+        },
+        careerPathTarget: {
+          ...prev.careerPathTarget,
+          activities: filterOut(prev.careerPathTarget.activities),
+        },
+      };
+    });
+
+    setSections((prev) =>
+      prev.map((sec) => {
+        if (sec.profileId !== employeePersonnelNumber) return sec;
+        return {
+          ...sec,
+          candidateTargets: sec.candidateTargets?.map((t) => ({
+            ...t,
+            activities: filterOut(t.activities),
+          })),
+          candidateTarget: sec.candidateTarget
+            ? { ...sec.candidateTarget, activities: filterOut(sec.candidateTarget.activities) }
+            : sec.candidateTarget,
+          currentGapTarget: {
+            ...sec.currentGapTarget,
+            activities: filterOut(sec.currentGapTarget.activities),
+          },
+          careerPathTarget: {
+            ...sec.careerPathTarget,
+            activities: filterOut(sec.careerPathTarget.activities),
+          },
+        };
+      })
+    );
+  };
+
   const openReviewModal = (req: EmployeeTrainingRequest, decision: "APPROVED_BY_LEADER" | "REJECTED_BY_LEADER") => {
     if (!canApprove) {
       toast.error("Akses ditolak: Persetujuan pengajuan training hanya dapat dilakukan oleh Leader / Atasan Langsung. Dari sisi HR hanya memiliki akses monitoring.");
@@ -461,7 +519,7 @@ export function IdpDirectory({
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                 <th className="py-3 pl-5 pr-3">Karyawan</th>
-                <th className="px-3 py-3">Jabatan Saat Ini</th>
+                <th className="min-w-[220px] px-3 py-3">Jabatan Saat Ini</th>
                 <th className="px-3 py-3">Target Posisi</th>
                 <th className="px-3 py-3">Kesiapan</th>
                 <th className="px-3 py-3">Review Lead</th>
@@ -521,16 +579,22 @@ export function IdpDirectory({
                           </div>
                         </div>
                       </td>
-                      <td className="px-3 py-3.5 align-middle text-xs">
+                      <td className="min-w-[220px] px-3 py-3.5 align-middle text-xs">
                         <p className="line-clamp-2 font-medium text-slate-800">{section.currentPosition || "-"}</p>
-                        <p className="mt-0.5 flex items-center gap-1.5 text-slate-500">
-                          {section.careerPathTarget.currentPositionDuration}
+                        <div className="mt-1 flex flex-wrap items-center gap-1.5 text-slate-500">
+                          <span className="whitespace-nowrap">
+                            {section.careerPathTarget.currentPositionDuration}
+                          </span>
                           {rot === "HIGH" ? (
-                            <span className="rounded bg-red-50 px-1.5 py-0.5 text-[10px] font-medium text-red-700">Perlu rotasi</span>
+                            <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-[10px] font-semibold text-red-700">
+                              Perlu rotasi
+                            </span>
                           ) : rot === "MEDIUM" ? (
-                            <span className="rounded bg-sky-50 px-1.5 py-0.5 text-[10px] font-medium text-sky-700">Siap rotasi</span>
+                            <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[10px] font-semibold text-sky-700">
+                              Siap rotasi
+                            </span>
                           ) : null}
-                        </p>
+                        </div>
                       </td>
                       <td className="px-3 py-3.5 align-middle text-xs">
                         <p className="line-clamp-2 font-medium text-slate-800">{target}</p>
@@ -619,6 +683,7 @@ export function IdpDirectory({
         canEdit={canEdit}
         canApprove={canApprove}
         onActivityUpdated={handleActivityUpdated}
+        onActivityDeleted={handleActivityDeleted}
         onOpenReviewModal={openReviewModal}
       />
 

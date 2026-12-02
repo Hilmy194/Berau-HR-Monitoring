@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
@@ -8,11 +8,15 @@ import {
   CheckCircle2,
   Clock,
   Compass,
+  FileSpreadsheet,
   Loader2,
+  Pencil,
   Plus,
+  RefreshCw,
   Search,
   ShieldCheck,
   Sparkles,
+  Trash2,
   UserCheck,
   UsersRound,
 } from "lucide-react";
@@ -20,6 +24,14 @@ import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import {
   IdpDetailDialog,
@@ -33,7 +45,11 @@ import type {
   SuccessorDirectoryRow,
 } from "@/lib/services/succession.service";
 import type { EmployeeTrainingRequest } from "@/lib/services/training-catalog.service";
-import { SuccessionCreateModal, type SuccessionEmployeeOption } from "./succession-create-modal";
+import {
+  SuccessionCreateModal,
+  type EditingSuccessorItem,
+  type SuccessionEmployeeOption,
+} from "./succession-create-modal";
 import { cn } from "@/lib/utils";
 
 interface SuccessionDirectoryProps {
@@ -46,25 +62,148 @@ interface SuccessionDirectoryProps {
   divisions?: string[];
   positions?: string[];
   golongans?: string[];
+  canEdit?: boolean;
 }
 
 export function SuccessionDirectory({
-  targets,
-  summary,
-  successors,
-  history = [],
+  targets: initialTargets,
+  summary: initialSummary,
+  successors: initialSuccessors,
+  history: initialHistory = [],
   availableEmployees = [],
   managerEmployees = [],
   divisions = [],
   positions = [],
   golongans = [],
+  canEdit = false,
 }: SuccessionDirectoryProps) {
   const router = useRouter();
+  const [targets, setTargets] = useState<SuccessionTarget[]>(initialTargets);
+  const [summary, setSummary] = useState<SuccessionSummary>(initialSummary);
+  const [successors, setSuccessors] = useState<SuccessorDirectoryRow[]>(initialSuccessors);
+  const [history, setHistory] = useState<SuccessionHistoryRow[]>(initialHistory);
+
+  useEffect(() => {
+    setTargets(initialTargets);
+    setSummary(initialSummary);
+    setSuccessors(initialSuccessors);
+    setHistory(initialHistory);
+  }, [initialTargets, initialSummary, initialSuccessors, initialHistory]);
+
   const [viewMode, setViewMode] = useState<"by-target" | "by-talent" | "history">("by-target");
   const [searchQuery, setSearchQuery] = useState("");
   const [readinessFilter, setReadinessFilter] = useState<string>("ALL");
   const [selectedTargetId, setSelectedTargetId] = useState<string>("ALL");
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [editingItem, setEditingItem] = useState<EditingSuccessorItem | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{
+    candidateId?: string;
+    targetId: string;
+    successorName: string;
+    targetIncumbentName: string;
+    targetPositionTitle: string;
+  } | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [downloadingExcel, setDownloadingExcel] = useState(false);
+  const [evaluatingKey, setEvaluatingKey] = useState<string | null>(null);
+
+  async function handleDownloadAllExcel() {
+    setDownloadingExcel(true);
+    try {
+      const res = await fetch("/api/talent/succession/export?format=xlsx");
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        throw new Error(errJson.error || "Gagal mengunduh file Excel succession.");
+      }
+      const blob = await res.blob();
+      const disposition = res.headers.get("Content-Disposition") || "";
+      const match = disposition.match(/filename="([^"]+)"/);
+      const filename =
+        match?.[1] ||
+        `succession-planning-${new Date().toISOString().slice(0, 10)}.xlsx`;
+
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      toast.success(`Berhasil mengunduh ${filename}`);
+    } catch (err: any) {
+      toast.error(err?.message || "Terjadi kesalahan saat mengunduh Excel.");
+    } finally {
+      setDownloadingExcel(false);
+    }
+  }
+
+  function syncSuccessionPayload(payload?: any) {
+    if (!payload) return;
+    if (Array.isArray(payload.targets)) setTargets(payload.targets);
+    if (payload.summary) setSummary(payload.summary);
+    if (Array.isArray(payload.successors)) setSuccessors(payload.successors);
+    if (Array.isArray(payload.history)) setHistory(payload.history);
+  }
+
+  async function handleReEvaluateAi(params: {
+    candidateId?: string;
+    targetId: string;
+    successorName: string;
+    targetPositionTitle?: string;
+  }) {
+    const key = params.candidateId || `${params.targetId}:${params.successorName}`;
+    setEvaluatingKey(key);
+    try {
+      const res = await fetch("/api/talent/succession", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "RE_EVALUATE_AI",
+          ...params,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Gagal mengevaluasi kesiapan AI.");
+      }
+      syncSuccessionPayload(data);
+      toast.success(data.message || `Kesiapan ${params.successorName} berhasil dievaluasi ulang AI.`);
+      router.refresh();
+    } catch (err: any) {
+      toast.error(err?.message || "Gagal mengevaluasi ulang AI.");
+    } finally {
+      setEvaluatingKey(null);
+    }
+  }
+
+  async function handleConfirmDelete() {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      const res = await fetch("/api/talent/succession", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          candidateId: deleteTarget.candidateId,
+          targetId: deleteTarget.targetId,
+          successorName: deleteTarget.successorName,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Gagal menghapus suksesor.");
+      }
+      syncSuccessionPayload(data);
+      toast.success(data.message || `Suksesor ${deleteTarget.successorName} berhasil dihapus.`);
+      setDeleteTarget(null);
+      router.refresh();
+    } catch (err: any) {
+      toast.error(err?.message || "Gagal menghapus kandidat suksesor.");
+    } finally {
+      setDeleting(false);
+    }
+  }
 
   // State pop-up Detail IDP (sama persis dengan halaman /learning/idp)
   const [idpLoadingName, setIdpLoadingName] = useState<string | null>(null);
@@ -304,15 +443,37 @@ export function SuccessionDirectory({
               </button>
             </div>
 
-            <Button
-              type="button"
-              size="sm"
-              onClick={() => setIsCreateOpen(true)}
-              className="h-8 px-3.5 text-xs gap-1.5 bg-purple-600 hover:bg-purple-700 text-white font-semibold shadow-xs shrink-0 rounded-lg"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              <span>Input Suksesor</span>
-            </Button>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={downloadingExcel}
+                onClick={handleDownloadAllExcel}
+                className="h-8 px-3 text-xs gap-1.5 border-emerald-300 text-emerald-800 hover:bg-emerald-50 font-semibold rounded-lg"
+              >
+                {downloadingExcel ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <FileSpreadsheet className="h-3.5 w-3.5" />
+                )}
+                <span>{downloadingExcel ? "Mengunduh..." : "Download Excel"}</span>
+              </Button>
+              {canEdit && (
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => {
+                    setEditingItem(null);
+                    setIsCreateOpen(true);
+                  }}
+                  className="h-8 px-3.5 text-xs gap-1.5 bg-purple-600 hover:bg-purple-700 text-white font-semibold shadow-xs shrink-0 rounded-lg"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>Input Suksesor</span>
+                </Button>
+              )}
+            </div>
           </div>
 
           {/* Baris 2: Search Box + Filter Dropdowns (Rata penuh kiri ke kanan) */}
@@ -401,7 +562,7 @@ export function SuccessionDirectory({
                   <th className="p-3.5 min-w-[200px]">Jabatan Saat Ini</th>
                   <th className="p-3.5 min-w-[190px]">Divisi / Departemen</th>
                   <th className="p-3.5 text-center min-w-[70px]">Gol.</th>
-                  <th className="p-3.5 min-w-[125px]">Kesiapan</th>
+                  <th className="p-3.5 min-w-[140px]">Kesiapan &amp; Skor AI</th>
                   <th className="p-3.5 min-w-[120px]">Jalur Sumber</th>
                   <th className="p-3.5 min-w-[160px]">Catatan Prioritas</th>
                   <th className="p-3.5 pr-5 text-right min-w-[130px]">Detail IDP</th>
@@ -454,6 +615,11 @@ export function SuccessionDirectory({
                               <p className="text-[11px] text-slate-500 font-medium">
                                 {target.division}
                               </p>
+                              {target.incumbentNik && (
+                                <p className="text-[10px] font-mono text-slate-400">
+                                  NIK: {target.incumbentNik}
+                                </p>
+                              )}
                               <div className="pt-2">
                                 <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-purple-800 bg-purple-50 border border-purple-200 rounded-full px-2.5 py-0.5">
                                   <UsersRound className="h-3 w-3 text-purple-600 shrink-0" />
@@ -509,23 +675,33 @@ export function SuccessionDirectory({
                           </span>
                         </td>
 
-                        {/* Kolom 6: Kesiapan */}
-                        <td className="p-3.5 align-middle min-w-[125px]">
-                          {candidate.readiness === "READY_NOW" ? (
-                            <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200 text-[10px] font-bold gap-1 px-2 py-0.5 hover:bg-emerald-100">
-                              <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 shrink-0" />
-                              Ready Now
-                            </Badge>
-                          ) : candidate.readiness === "READY_LATER" ? (
-                            <Badge className="bg-amber-100 text-amber-900 border-amber-200 text-[10px] font-bold gap-1 px-2 py-0.5 hover:bg-amber-100">
-                              <Clock className="h-3 w-3 text-amber-700 shrink-0" />
-                              Ready Later
-                            </Badge>
-                          ) : (
-                            <Badge variant="outline" className="text-[10px] text-slate-600 bg-slate-50 border-slate-200">
-                              Kandidat
-                            </Badge>
-                          )}
+                        {/* Kolom 6: Kesiapan & Skor AI */}
+                        <td className="p-3.5 align-middle min-w-[140px]">
+                          <div className="flex flex-col items-start gap-1">
+                            {candidate.readiness === "READY_NOW" ? (
+                              <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200 text-[10px] font-bold gap-1 px-2 py-0.5 hover:bg-emerald-100">
+                                <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 shrink-0" />
+                                Ready Now
+                              </Badge>
+                            ) : candidate.readiness === "READY_LATER" ? (
+                              <Badge className="bg-amber-100 text-amber-900 border-amber-200 text-[10px] font-bold gap-1 px-2 py-0.5 hover:bg-amber-100">
+                                <Clock className="h-3 w-3 text-amber-700 shrink-0" />
+                                Ready Later
+                              </Badge>
+                            ) : (
+                              <Badge variant="outline" className="text-[10px] text-slate-600 bg-slate-50 border-slate-200">
+                                Kandidat
+                              </Badge>
+                            )}
+                            {typeof candidate.aiScore === "number" ? (
+                              <span className="inline-flex items-center gap-1 rounded border border-purple-200 bg-purple-50/70 px-1.5 py-0.5 text-[10px] font-semibold text-purple-800">
+                                <Sparkles className="h-2.5 w-2.5 text-purple-600 shrink-0" />
+                                Skor AI: {candidate.aiScore}/100
+                              </span>
+                            ) : (
+                              <span className="text-[10px] text-slate-400">Skor AI: -</span>
+                            )}
+                          </div>
                         </td>
 
                         {/* Kolom 7: Jalur Sumber */}
@@ -550,24 +726,91 @@ export function SuccessionDirectory({
                           </span>
                         </td>
 
-                        {/* Kolom 9: Aksi IDP / Detail Development */}
-                        <td className="p-3.5 pr-5 align-middle text-right min-w-[130px]">
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            disabled={idpLoadingName === candidate.name}
-                            onClick={() => handleOpenIdpPopup(candidate.name)}
-                            className="h-8 px-2.5 text-xs font-semibold gap-1.5 border-purple-200 text-purple-700 bg-purple-50/70 hover:bg-purple-100 hover:text-purple-900 transition-colors shadow-2xs rounded-lg"
-                          >
-                            {idpLoadingName === candidate.name ? (
-                              <Loader2 className="h-3.5 w-3.5 animate-spin text-purple-600" />
-                            ) : (
-                              <Sparkles className="h-3.5 w-3.5 text-purple-600" />
+                        {/* Kolom 9: Aksi IDP / Edit / Hapus */}
+                        <td className="p-3.5 pr-5 align-middle text-right min-w-[190px]">
+                          <div className="inline-flex items-center justify-end gap-1.5">
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={idpLoadingName === candidate.name}
+                              onClick={() => handleOpenIdpPopup(candidate.name)}
+                              className="h-8 px-2.5 text-xs font-semibold gap-1.5 border-purple-200 text-purple-700 bg-purple-50/70 hover:bg-purple-100 hover:text-purple-900 transition-colors shadow-2xs rounded-lg"
+                            >
+                              {idpLoadingName === candidate.name ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin text-purple-600" />
+                              ) : (
+                                <Sparkles className="h-3.5 w-3.5 text-purple-600" />
+                              )}
+                              <span>Lihat IDP</span>
+                              <ArrowRight className="h-3 w-3" />
+                            </Button>
+                            {canEdit && (
+                              <>
+                                <Button
+                                  type="button"
+                                  size="icon"
+                                  variant="outline"
+                                  disabled={evaluatingKey === (candidate.id || `${target.id}:${candidate.name}`)}
+                                  title={`Evaluasi ulang kesiapan AI untuk ${candidate.name}`}
+                                  onClick={() =>
+                                    handleReEvaluateAi({
+                                      candidateId: candidate.id,
+                                      targetId: target.id,
+                                      successorName: candidate.name,
+                                      targetPositionTitle: target.positionTitle,
+                                    })
+                                  }
+                                  className="h-8 w-8 border-purple-200 text-purple-600 hover:bg-purple-50 hover:text-purple-800"
+                                >
+                                  {evaluatingKey === (candidate.id || `${target.id}:${candidate.name}`) ? (
+                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                  ) : (
+                                    <RefreshCw className="h-3.5 w-3.5" />
+                                  )}
+                                </Button>
+                                <Button
+                                  type="button"
+                                  size="icon"
+                                  variant="outline"
+                                  title={`Edit ${candidate.name}`}
+                                  onClick={() => {
+                                    setEditingItem({
+                                      candidateId: candidate.id,
+                                      targetId: target.id,
+                                      targetIncumbentName: target.incumbentName,
+                                      targetPositionTitle: target.positionTitle,
+                                      targetGolongan: target.golongan,
+                                      targetDivision: target.division,
+                                      candidate,
+                                    });
+                                    setIsCreateOpen(true);
+                                  }}
+                                  className="h-8 w-8 border-slate-200 text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                                >
+                                  <Pencil className="h-3.5 w-3.5" />
+                                </Button>
+                                <Button
+                                  type="button"
+                                  size="icon"
+                                  variant="outline"
+                                  title={`Hapus ${candidate.name}`}
+                                  onClick={() =>
+                                    setDeleteTarget({
+                                      candidateId: candidate.id,
+                                      targetId: target.id,
+                                      successorName: candidate.name,
+                                      targetIncumbentName: target.incumbentName,
+                                      targetPositionTitle: target.positionTitle,
+                                    })
+                                  }
+                                  className="h-8 w-8 border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </Button>
+                              </>
                             )}
-                            <span>Lihat IDP</span>
-                            <ArrowRight className="h-3 w-3" />
-                          </Button>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -676,7 +919,17 @@ export function SuccessionDirectory({
                                   {assignment.targetPositionTitle}
                                 </p>
                               </div>
-                              <div className="shrink-0">
+                              <div className="shrink-0 flex items-center gap-1">
+                                {typeof assignment.priorityOrder === "number" && (
+                                  <span className="text-[9px] font-mono font-bold text-slate-500 bg-white border border-slate-200 rounded px-1 py-0">
+                                    #{assignment.priorityOrder}
+                                  </span>
+                                )}
+                                {typeof assignment.aiScore === "number" && (
+                                  <span className="text-[9px] font-semibold text-purple-800 bg-purple-50 border border-purple-200 rounded px-1.5 py-0">
+                                    AI {assignment.aiScore}
+                                  </span>
+                                )}
                                 {assignment.readiness === "READY_NOW" ? (
                                   <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200 text-[9px] font-bold px-1.5 py-0">
                                     Ready Now
@@ -689,6 +942,80 @@ export function SuccessionDirectory({
                                   <Badge variant="outline" className="text-[9px] text-slate-600 bg-white">
                                     Kandidat
                                   </Badge>
+                                )}
+                                {canEdit && assignment.targetId && (
+                                  <>
+                                    <Button
+                                      type="button"
+                                      size="icon"
+                                      variant="ghost"
+                                      disabled={
+                                        evaluatingKey ===
+                                        (assignment.candidateId || `${assignment.targetId}:${employee.name}`)
+                                      }
+                                      title="Evaluasi Ulang Kesiapan AI"
+                                      onClick={() =>
+                                        handleReEvaluateAi({
+                                          candidateId: assignment.candidateId,
+                                          targetId: assignment.targetId!,
+                                          successorName: employee.name,
+                                          targetPositionTitle: assignment.targetPositionTitle,
+                                        })
+                                      }
+                                      className="h-6 w-6 text-purple-600 hover:text-purple-800 hover:bg-purple-50"
+                                    >
+                                      {evaluatingKey ===
+                                      (assignment.candidateId || `${assignment.targetId}:${employee.name}`) ? (
+                                        <Loader2 className="h-3 w-3 animate-spin" />
+                                      ) : (
+                                        <RefreshCw className="h-3 w-3" />
+                                      )}
+                                    </Button>
+                                    <Button
+                                      type="button"
+                                      size="icon"
+                                      variant="ghost"
+                                      title="Edit"
+                                      onClick={() => {
+                                        const matchedTarget = targets.find((t) => t.id === assignment.targetId);
+                                        const matchedCand = matchedTarget?.successors.find(
+                                          (s) => s.id === assignment.candidateId || s.name === employee.name
+                                        );
+                                        if (!matchedTarget || !matchedCand) return;
+                                        setEditingItem({
+                                          candidateId: matchedCand.id,
+                                          targetId: matchedTarget.id,
+                                          targetIncumbentName: matchedTarget.incumbentName,
+                                          targetPositionTitle: matchedTarget.positionTitle,
+                                          targetGolongan: matchedTarget.golongan,
+                                          targetDivision: matchedTarget.division,
+                                          candidate: matchedCand,
+                                        });
+                                        setIsCreateOpen(true);
+                                      }}
+                                      className="h-6 w-6 text-slate-500 hover:text-slate-900"
+                                    >
+                                      <Pencil className="h-3 w-3" />
+                                    </Button>
+                                    <Button
+                                      type="button"
+                                      size="icon"
+                                      variant="ghost"
+                                      title="Hapus"
+                                      onClick={() =>
+                                        setDeleteTarget({
+                                          candidateId: assignment.candidateId,
+                                          targetId: assignment.targetId!,
+                                          successorName: employee.name,
+                                          targetIncumbentName: assignment.targetIncumbentName,
+                                          targetPositionTitle: assignment.targetPositionTitle,
+                                        })
+                                      }
+                                      className="h-6 w-6 text-red-500 hover:text-red-700 hover:bg-red-50"
+                                    >
+                                      <Trash2 className="h-3 w-3" />
+                                    </Button>
+                                  </>
                                 )}
                               </div>
                             </div>
@@ -787,6 +1114,18 @@ export function SuccessionDirectory({
                           return (
                             <Badge className="bg-teal-100 text-teal-800 border-teal-200 text-[10px]">
                               Dipromosikan ke Target
+                            </Badge>
+                          );
+                        case "CANDIDATE_DATA_UPDATED":
+                          return (
+                            <Badge className="bg-sky-100 text-sky-800 border-sky-200 text-[10px]">
+                              Data Diperbarui
+                            </Badge>
+                          );
+                        case "CANDIDATE_REMOVED":
+                          return (
+                            <Badge className="bg-red-100 text-red-800 border-red-200 text-[10px]">
+                              Dihapus dari Pipeline
                             </Badge>
                           );
                         default:
@@ -911,22 +1250,72 @@ export function SuccessionDirectory({
       )}
 
       {/* ========================================================================= */}
-      {/* 4. MODAL INPUT SUKSESOR MANUAL                                            */}
+      {/* 4. MODAL INPUT / EDIT SUKSESOR MANUAL                                     */}
       {/* ========================================================================= */}
       <SuccessionCreateModal
         isOpen={isCreateOpen}
-        onClose={() => setIsCreateOpen(false)}
+        onClose={() => {
+          setIsCreateOpen(false);
+          setEditingItem(null);
+        }}
         knownTargets={targets}
         availableEmployees={availableEmployees}
         managerEmployees={managerEmployees}
         divisions={divisions}
         positions={positions}
         golongans={golongans}
-        onSuccess={() => {
-          setIsCreateOpen(false);
+        editingItem={editingItem}
+        onSuccess={(payload, options) => {
+          syncSuccessionPayload(payload);
+          if (!options?.keepOpen) {
+            setIsCreateOpen(false);
+            setEditingItem(null);
+          }
           router.refresh();
         }}
       />
+
+      {/* Konfirmasi Hapus Suksesor */}
+      <Dialog open={Boolean(deleteTarget)} onOpenChange={(open) => !open && setDeleteTarget(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-base font-bold text-slate-900">
+              Hapus Kandidat Suksesor?
+            </DialogTitle>
+            <DialogDescription className="text-xs text-slate-600 pt-1">
+              Anda akan menghapus nominasi suksesor{" "}
+              <strong className="text-slate-900">{deleteTarget?.successorName}</strong> dari posisi
+              target <strong className="text-slate-900">{deleteTarget?.targetPositionTitle}</strong>{" "}
+              ({deleteTarget?.targetIncumbentName}). Tindakan ini akan dicatat pada tab Riwayat Perubahan.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={deleting}
+              onClick={() => setDeleteTarget(null)}
+            >
+              Batal
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              disabled={deleting}
+              onClick={handleConfirmDelete}
+              className="bg-red-600 hover:bg-red-700 text-white gap-1.5"
+            >
+              {deleting ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Trash2 className="h-3.5 w-3.5" />
+              )}
+              <span>Ya, Hapus Suksesor</span>
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       {/* ========================================================================= */}
       {/* 5. MODAL POP-UP DETAIL IDP (SAMA PERSIS DENGAN LEARNING IDP)              */}
       {/* ========================================================================= */}

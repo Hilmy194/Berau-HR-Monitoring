@@ -19,6 +19,8 @@
     "db:bootstrap:roles": "ts-node --project tsconfig.scripts.json prisma/bootstrap-role-accounts.ts",
     "db:seed:talent-sample": "ts-node --project tsconfig.scripts.json prisma/seed-talent-sample.ts",
     "db:import:certifications": "ts-node --project tsconfig.scripts.json prisma/import-position-certifications.ts",
+    "db:seed:movements": "ts-node --project tsconfig.scripts.json prisma/seed-employee-movements.ts",
+    "db:seed:training-catalog": "ts-node --project tsconfig.scripts.json prisma/seed-training-catalog.ts",
     "db:generate": "prisma generate",
     "db:migrate:deploy": "prisma migrate deploy",
     "db:migrate:dev": "prisma migrate dev",

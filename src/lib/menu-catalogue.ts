@@ -60,6 +60,7 @@ export const MENU_CATALOGUE: WorkspaceMenuItem[] = [
       { id: "od:skills", label: "Competencies", href: "/organization-development/skills", icon: "BookOpenCheck" },
       { id: "od:job-descriptions", label: "Job Descriptions", href: "/organization-development/job-descriptions", icon: "FileText" },
       { id: "od:certifications", label: "Matriks Sertifikasi", href: "/organization-development/certifications", icon: "Award" },
+      { id: "od:employee-movement", label: "Employee Movement", href: "/organization-development/employee-movement", icon: "Route" },
     ],
   },
   {

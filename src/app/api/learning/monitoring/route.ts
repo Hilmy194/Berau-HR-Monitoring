@@ -2,9 +2,11 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { z } from "zod";
 import { authOptions } from "@/lib/auth";
+import { isAdmin } from "@/lib/roles";
 import { canAccessWorkspace } from "@/lib/workspace-access";
 import { WORKSPACE } from "@/lib/workspaces";
 import {
+  deleteLearningMonitoring,
   LEARNING_ACTIVITY_TYPES,
   LEARNING_MONITORING_STATUSES,
   LearningMonitoringConflictError,
@@ -47,5 +49,46 @@ export async function PUT(request: Request) {
     }
     console.error("[LEARNING_MONITORING_SAVE]", error);
     return NextResponse.json({ error: "Gagal menyimpan monitoring Learning." }, { status: 500 });
+  }
+}
+
+export async function DELETE(request: Request) {
+  const session = await getServerSession(authOptions);
+  if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const permitted =
+    isAdmin(session.user.role) ||
+    (await canAccessWorkspace(session.user.id, session.user.role, WORKSPACE.LEARNING, "EDITOR"));
+  if (!permitted) {
+    return NextResponse.json({ error: "Akses editor Learning diperlukan." }, { status: 403 });
+  }
+
+  const { searchParams } = new URL(request.url);
+  const body = await request.json().catch(() => ({}));
+  const employeePersonnelNumber = String(
+    body.employeePersonnelNumber || searchParams.get("employeePersonnelNumber") || ""
+  ).trim();
+  const activityKey = String(
+    body.activityKey || searchParams.get("activityKey") || ""
+  ).trim();
+
+  if (!employeePersonnelNumber || !activityKey) {
+    return NextResponse.json(
+      { error: "employeePersonnelNumber dan activityKey wajib diisi." },
+      { status: 400 }
+    );
+  }
+
+  try {
+    const deleted = await deleteLearningMonitoring(
+      session.user.id,
+      employeePersonnelNumber,
+      activityKey
+    );
+    return NextResponse.json({ success: true, deleted });
+  } catch (error: any) {
+    return NextResponse.json(
+      { error: error?.message || "Gagal menghapus aktivitas IDP." },
+      { status: 400 }
+    );
   }
 }

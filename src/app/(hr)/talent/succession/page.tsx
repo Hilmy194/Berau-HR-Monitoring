@@ -8,7 +8,10 @@ import {
   listSuccessionHistory,
 } from "@/lib/services/succession.service";
 import { SuccessionDirectory } from "@/components/talent/succession-directory";
+import { isAdmin } from "@/lib/roles";
 import { listEmployeeMaster } from "@/lib/services/hr-modules.service";
+import { canAccessWorkspace } from "@/lib/workspace-access";
+import { WORKSPACE } from "@/lib/workspaces";
 
 export const metadata = {
   title: "Succession Planning - Harmoni",
@@ -16,7 +19,10 @@ export const metadata = {
 };
 
 export default async function SuccessionPlanningPage() {
-  await requireAuth();
+  const session = await requireAuth();
+  const canEdit =
+    isAdmin(session.user.role) ||
+    (await canAccessWorkspace(session.user.id, session.user.role, WORKSPACE.TALENT, "EDITOR"));
 
   const [targets, allEmployees] = await Promise.all([
     getSuccessionPipelineFromDb(),
@@ -95,6 +101,7 @@ export default async function SuccessionPlanningPage() {
         divisions={distinctDivisions}
         positions={distinctPositions}
         golongans={distinctGolongans}
+        canEdit={canEdit}
       />
     </div>
   );

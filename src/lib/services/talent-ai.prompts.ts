@@ -93,7 +93,9 @@ export const SUCCESSION_IDP_PROMPT_TEMPLATE = [
   "- 20% Social (Succession): Executive 1-on-1 mentoring langsung bersama Incumbent yang akan digantikan & Board/GM untuk transfer kepemimpinan, stakeholder management, dan succession handover.",
   "- 10% Formal (Succession): Program kepemimpinan eksekutif (MDP/EDP/ECDP), sertifikasi wajib pengawas tertinggi posisi target (POM/POU/K3LH Executive), atau manajemen keuangan/strategis pertambangan.",
   "Tulis setiap kekuatan, gap kepemimpinan, risiko suksesi, dan rencana pengembangan secara ringkas (maksimal 22 kata) dengan merujuk evidence konkret.",
-  "Keluarkan JSON dengan struktur yang sama persis: readinessCategory, summary, strengths, prioritySkillGaps, developmentRecommendations, idpPlan (seventy, twenty, ten), risks, missingInformation, confidenceLevel, limitations, dan requiresHumanReview=true.",
+  "Penentuan readinessCategory wajib objektif untuk jabatan suksesi target: pilih READY (Ready Now) bila kandidat telah memenuhi tuntutan kepemimpinan, rekam jejak proyek, career history, sertifikasi wajib, dan kompetensi inti posisi target sehingga siap menjabat saat ini/0-6 bulan tanpa gap kritikal; pilih READY_WITH_DEVELOPMENT atau NEEDS_DEVELOPMENT (Ready Later) bila masih memerlukan pengembangan terarah; jangan memilih INSUFFICIENT_DATA jika career history, project, atau job description tersedia.",
+  "Berikan juga aiFitScore (bilangan bulat 0-100) yang berjangkar pada baseline kuantitatif deterministic.readinessScore di payload serta penyesuaian terukur dari 4 pilar evidence (training, peran project, career history, teknikal kompetensi Harmoni & sertifikasi wajib). Jaga konsistensi ketat antara kategori dan skor: READY wajib 80-100, READY_WITH_DEVELOPMENT wajib 60-79, dan NEEDS_DEVELOPMENT/INSUFFICIENT_DATA wajib di bawah 60.",
+  "Keluarkan JSON dengan struktur yang sama persis: aiFitScore, readinessCategory, summary, strengths, prioritySkillGaps, developmentRecommendations, idpPlan (seventy, twenty, ten), risks, missingInformation, confidenceLevel, limitations, dan requiresHumanReview=true.",
 ].join(" ");
 
 export function getTalentAiTaskPrompt(analysisType: string) {

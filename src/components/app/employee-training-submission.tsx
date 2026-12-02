@@ -20,6 +20,7 @@ import {
   Send,
   Sparkles,
   Tag,
+  Trash2,
   UserCheck,
   XCircle,
 } from "lucide-react";
@@ -104,6 +105,9 @@ export function EmployeeTrainingSubmission({
   // Form State
   const [dialogOpen, setDialogOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [editingRequestId, setEditingRequestId] = useState<string | null>(null);
+  const [deleteRequestTarget, setDeleteRequestTarget] = useState<EmployeeTrainingRequest | null>(null);
+  const [deletingRequest, setDeletingRequest] = useState(false);
 
   // Form Fields - Sesuai Aturan: Semua Dropdown, KECUALI preAssessmentNotes yang diketik!
   const [selectedCatalogId, setSelectedCatalogId] = useState<string>("");
@@ -129,25 +133,95 @@ export function EmployeeTrainingSubmission({
       ? aiAndLeaderRecommendations
       : aiAndLeaderRecommendations.filter((r) => r.track === selectedTrack);
 
+  // Dynamic dropdown options derived from real PostgreSQL catalog
+  const distinctSkills = Array.from(new Set(catalog.map((c) => c.skill).filter(Boolean))).sort();
+  const distinctVendors = Array.from(new Set(catalog.map((c) => c.vendor).filter(Boolean))).sort();
+  const distinctDates = Array.from(new Set(["Sesuai Jadwal 2026", ...catalog.map((c) => c.date).filter(Boolean)]));
+  const distinctBudgetCodes = Array.from(new Set(catalog.map((c) => c.budgetCode).filter(Boolean))).sort();
+  const distinctCostTiers = Array.from(
+    new Set(
+      catalog.map((c) =>
+        c.totalCost > 0 ? `Rp ${c.totalCost.toLocaleString("id-ID")}` : c.budgetCode
+      )
+    )
+  );
+  const distinctPreAssessments = Array.from(
+    new Set([
+      "Wajib - Online Pre-Test SMKP",
+      "Wajib - Self-Assessment Competency Radar",
+      "Wajib - Technical Baseline Exam",
+      "Opsional - Pre-Training Survey",
+      "Tidak Ada Pre-Assessment",
+      ...catalog.map((c) => c.preAssessmentRequired).filter(Boolean),
+    ])
+  );
+
   // Filter Catalog
   const [searchQuery, setSearchQuery] = useState<string>("");
+  const [filterEntity, setFilterEntity] = useState<string>("ALL");
   const [filterStem, setFilterStem] = useState<string>("ALL");
   const [filterType, setFilterType] = useState<string>("ALL");
 
   const openFormForCatalog = (item: TrainingCatalogItem, source: "AI_RECOMMENDED" | "LEADER_ASSIGNED" | "EMPLOYEE_INITIATED" = "EMPLOYEE_INITIATED") => {
+    setEditingRequestId(null);
     setSelectedCatalogId(item.id);
     setFormTrainingType(item.trainingType);
     setFormStemType(item.stemType);
     setFormSkill(item.skill);
     setFormVendor(item.vendor);
     setFormDate(item.date);
-    setFormCompany("PT Berau Coal");
+    setFormCompany(item.entity === "MTL" ? "PT Mutiara Tanjung Lestari (MTL)" : "PT Berau Coal");
     setFormBudgetCode(item.budgetCode);
-    setFormCostTier(`Rp ${item.totalCost.toLocaleString("id-ID")}`);
+    setFormCostTier(item.totalCost > 0 ? `Rp ${item.totalCost.toLocaleString("id-ID")}` : item.budgetCode);
     setFormPreAssessmentType(item.preAssessmentRequired);
     setFormPreAssessmentNotes("");
     setSubmissionSource(source);
     setDialogOpen(true);
+  };
+
+  const openFormForEditRequest = (req: EmployeeTrainingRequest) => {
+    const matchedCat =
+      (req.catalogItemId ? catalog.find((c) => c.id === req.catalogItemId) : undefined) ??
+      catalog.find((c) => c.trainingTitle.toLowerCase() === req.trainingTitle.toLowerCase()) ??
+      catalog[0];
+
+    setEditingRequestId(req.id);
+    setSelectedCatalogId(matchedCat?.id ?? req.catalogItemId ?? "");
+    setFormTrainingType(req.trainingType);
+    setFormStemType(req.stemType);
+    setFormSkill(req.skill);
+    setFormVendor(req.vendor);
+    setFormDate(req.scheduleDate);
+    setFormCompany(matchedCat?.entity === "MTL" ? "PT Mutiara Tanjung Lestari (MTL)" : "PT Berau Coal");
+    setFormBudgetCode(req.budgetCode);
+    setFormCostTier(req.totalCost > 0 ? `Rp ${req.totalCost.toLocaleString("id-ID")}` : req.budgetCode);
+    setFormPreAssessmentType(req.preAssessmentRequired);
+    setFormPreAssessmentNotes(req.preAssessmentNotes || "");
+    setSubmissionSource(req.source);
+    setDialogOpen(true);
+  };
+
+  const handleConfirmDeleteRequest = async () => {
+    if (!deleteRequestTarget) return;
+    setDeletingRequest(true);
+    try {
+      const res = await fetch(
+        `/api/learning/training-requests/${encodeURIComponent(deleteRequestTarget.id)}`,
+        { method: "DELETE" }
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || "Gagal membatalkan pengajuan training.");
+      }
+      setRequests((prev) => prev.filter((r) => r.id !== deleteRequestTarget.id));
+      toast.success(`Pengajuan ${deleteRequestTarget.id} berhasil dibatalkan dan dihapus.`);
+      setDeleteRequestTarget(null);
+      router.refresh();
+    } catch (err: any) {
+      toast.error(err?.message || "Gagal menghapus pengajuan training.");
+    } finally {
+      setDeletingRequest(false);
+    }
   };
 
   const handleCatalogDropdownChange = (catalogId: string) => {
@@ -160,8 +234,9 @@ export function EmployeeTrainingSubmission({
     setFormSkill(item.skill);
     setFormVendor(item.vendor);
     setFormDate(item.date);
+    setFormCompany(item.entity === "MTL" ? "PT Mutiara Tanjung Lestari (MTL)" : "PT Berau Coal");
     setFormBudgetCode(item.budgetCode);
-    setFormCostTier(`Rp ${item.totalCost.toLocaleString("id-ID")}`);
+    setFormCostTier(item.totalCost > 0 ? `Rp ${item.totalCost.toLocaleString("id-ID")}` : item.budgetCode);
     setFormPreAssessmentType(item.preAssessmentRequired);
   };
 
@@ -174,6 +249,36 @@ export function EmployeeTrainingSubmission({
 
     setSubmitting(true);
     try {
+      if (editingRequestId) {
+        const response = await fetch(
+          `/api/learning/training-requests/${encodeURIComponent(editingRequestId)}`,
+          {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              action: "UPDATE_REQUEST",
+              catalogItemId: selectedCatalogId,
+              preAssessmentNotes: formPreAssessmentNotes,
+            }),
+          }
+        );
+
+        const data = await response.json();
+        if (!response.ok) {
+          throw new Error(data.error || "Gagal memperbarui pengajuan training.");
+        }
+
+        toast.success("Pengajuan training berhasil diperbarui!");
+        setRequests((prev) =>
+          prev.map((r) => (r.id === editingRequestId ? data.request : r))
+        );
+        setEditingRequestId(null);
+        setDialogOpen(false);
+        setActiveTab("my_requests");
+        router.refresh();
+        return;
+      }
+
       const response = await fetch("/api/learning/training-requests", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -198,7 +303,7 @@ export function EmployeeTrainingSubmission({
       setActiveTab("my_requests");
       router.refresh();
     } catch (err: any) {
-      toast.error(err.message || "Terjadi kesalahan saat mengajukan training.");
+      toast.error(err.message || "Terjadi kesalahan saat menyimpan pengajuan training.");
     } finally {
       setSubmitting(false);
     }
@@ -207,10 +312,11 @@ export function EmployeeTrainingSubmission({
   // Filtered Catalog Items
   const queryLower = searchQuery.trim().toLowerCase();
   const filteredCatalog = catalog.filter((item) => {
+    if (filterEntity !== "ALL" && item.entity !== filterEntity) return false;
     if (filterStem !== "ALL" && item.stemType !== filterStem) return false;
     if (filterType !== "ALL" && item.trainingType !== filterType) return false;
     if (queryLower) {
-      const hay = `${item.id} ${item.trainingTitle} ${item.skill} ${item.vendor}`.toLowerCase();
+      const hay = `${item.id} ${item.entity} ${item.rawTitle} ${item.trainingTitle} ${item.category} ${item.skill} ${item.vendor} ${item.tnaStatus}`.toLowerCase();
       if (!hay.includes(queryLower)) return false;
     }
     return true;
@@ -510,6 +616,16 @@ export function EmployeeTrainingSubmission({
                   className="h-8.5 pl-8 text-xs"
                 />
               </div>
+              <Select value={filterEntity} onValueChange={setFilterEntity}>
+                <SelectTrigger className="h-8.5 text-xs w-32">
+                  <SelectValue placeholder="Entitas" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ALL">Semua Entitas</SelectItem>
+                  <SelectItem value="BC">BC</SelectItem>
+                  <SelectItem value="MTL">MTL</SelectItem>
+                </SelectContent>
+              </Select>
               <Select value={filterStem} onValueChange={setFilterStem}>
                 <SelectTrigger className="h-8.5 text-xs w-40">
                   <SelectValue placeholder="STEM / Non-STEM" />
@@ -522,11 +638,12 @@ export function EmployeeTrainingSubmission({
               </Select>
               <Select value={filterType} onValueChange={setFilterType}>
                 <SelectTrigger className="h-8.5 text-xs w-32">
-                  <SelectValue placeholder="Tipe" />
+                  <SelectValue placeholder="Moda" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="ALL">Semua Tipe</SelectItem>
+                  <SelectItem value="ALL">Semua Moda</SelectItem>
                   <SelectItem value="Inhouse">Inhouse</SelectItem>
+                  <SelectItem value="Public">Public</SelectItem>
                   <SelectItem value="Outhouse">Outhouse</SelectItem>
                 </SelectContent>
               </Select>
@@ -563,11 +680,14 @@ export function EmployeeTrainingSubmission({
                       className="cursor-pointer hover:bg-emerald-50/40 transition-colors"
                     >
                       <TableCell className="align-middle font-mono text-[11px] text-slate-500 whitespace-nowrap">
-                        {item.id}
+                        <div>{item.id}</div>
+                        <span className="inline-block mt-0.5 text-[10px] font-sans font-semibold text-emerald-700">
+                          {item.entity} · {item.tnaStatus}
+                        </span>
                       </TableCell>
                       <TableCell className="align-middle">
                         <p className="font-semibold text-sm text-slate-900 leading-snug">{item.trainingTitle}</p>
-                        <p className="text-xs text-slate-500 mt-0.5">{item.vendor}</p>
+                        <p className="text-xs text-slate-500 mt-0.5">{item.vendor} · {item.category}</p>
                       </TableCell>
                       <TableCell className="hidden md:table-cell align-middle text-xs text-slate-700">
                         {item.skill}
@@ -675,18 +795,44 @@ export function EmployeeTrainingSubmission({
                         <StatusRequestBadge status={req.status} />
                       </TableCell>
                       <TableCell className="align-middle text-right whitespace-nowrap">
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setDetailTarget({ kind: "request", data: req });
-                          }}
-                          className="h-8 px-2.5 text-xs text-slate-600 hover:text-slate-900"
+                        <div
+                          className="inline-flex items-center justify-end gap-1"
+                          onClick={(e) => e.stopPropagation()}
                         >
-                          <Eye className="h-3.5 w-3.5 mr-1" />
-                          Detail
-                        </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => setDetailTarget({ kind: "request", data: req })}
+                            className="h-8 px-2.5 text-xs text-slate-600 hover:text-slate-900"
+                          >
+                            <Eye className="h-3.5 w-3.5 mr-1" />
+                            Detail
+                          </Button>
+                          {req.status === "PENDING_LEADER_APPROVAL" && (
+                            <>
+                              <Button
+                                type="button"
+                                size="icon"
+                                variant="ghost"
+                                title="Edit pengajuan"
+                                onClick={() => openFormForEditRequest(req)}
+                                className="h-8 w-8 text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                              </Button>
+                              <Button
+                                type="button"
+                                size="icon"
+                                variant="ghost"
+                                title="Batalkan / hapus pengajuan"
+                                onClick={() => setDeleteRequestTarget(req)}
+                                className="h-8 w-8 text-red-600 hover:bg-red-50 hover:text-red-700"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </Button>
+                            </>
+                          )}
+                        </div>
                       </TableCell>
                     </TableRow>
                   ))}
@@ -931,14 +1077,22 @@ export function EmployeeTrainingSubmission({
       </Dialog>
 
       {/* ========================================================================= */}
-      {/* 4. MODAL FORM PENGAJUAN (SEMUA DROPDOWN, KECUALI PRE-ASSESSMENT KETIK)      */}
+      {/* 4. MODAL FORM PENGAJUAN / EDIT (SEMUA DROPDOWN, KECUALI PRE-ASSESSMENT)   */}
       {/* ========================================================================= */}
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+      <Dialog
+        open={dialogOpen}
+        onOpenChange={(open) => {
+          setDialogOpen(open);
+          if (!open) setEditingRequestId(null);
+        }}
+      >
         <DialogContent className="max-h-[92vh] max-w-2xl overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-slate-900">
               <FileCheck2 className="h-5 w-5 text-primary" />
-              Formulir Pengajuan Training Karyawan (TNA 2026)
+              {editingRequestId
+                ? `Edit Pengajuan Training (${editingRequestId})`
+                : "Formulir Pengajuan Training Karyawan (TNA 2026)"}
             </DialogTitle>
             <DialogDescription>
               Lengkapi formulir registrasi pelatihan di bawah ini. Sesuai ketentuan TNA, seluruh data spesifikasi dipilih melalui dropdown resmi, dan masukkan catatan pre-assessment Anda secara mandiri.
@@ -1006,7 +1160,8 @@ export function EmployeeTrainingSubmission({
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="Inhouse">Inhouse (Internal / Site Berau)</SelectItem>
-                    <SelectItem value="Outhouse">Outhouse (Eksternal / Jakarta / Bandung)</SelectItem>
+                    <SelectItem value="Public">Public (Terjadwal Eksternal)</SelectItem>
+                    <SelectItem value="Outhouse">Outhouse (Eksternal / Khusus)</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -1020,15 +1175,12 @@ export function EmployeeTrainingSubmission({
                   <SelectTrigger className="bg-white border-slate-300 text-xs">
                     <SelectValue placeholder="Pilih Jenis Kompetensi" />
                   </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="Operational Excellence">Operational Excellence</SelectItem>
-                    <SelectItem value="Mine Planning & Tech Services">Mine Planning &amp; Tech Services</SelectItem>
-                    <SelectItem value="Geotechnical & Exploration">Geotechnical &amp; Exploration</SelectItem>
-                    <SelectItem value="HSE & Mining Safety (SMKP)">HSE &amp; Mining Safety (SMKP)</SelectItem>
-                    <SelectItem value="Leadership & Supervisory">Leadership &amp; Supervisory</SelectItem>
-                    <SelectItem value="Digital Transformation & AI">Digital Transformation &amp; AI</SelectItem>
-                    <SelectItem value="ESG & Environmental Compliance">ESG &amp; Environmental Compliance</SelectItem>
-                    <SelectItem value="Financial & Cost Governance">Financial &amp; Cost Governance</SelectItem>
+                  <SelectContent className="max-h-60">
+                    {distinctSkills.map((sk) => (
+                      <SelectItem key={sk} value={sk} className="text-xs">
+                        {sk}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
@@ -1042,19 +1194,12 @@ export function EmployeeTrainingSubmission({
                   <SelectTrigger className="bg-white border-slate-300 text-xs">
                     <SelectValue placeholder="Pilih Vendor" />
                   </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="PPSDM Geominerba ESDM">PPSDM Geominerba ESDM</SelectItem>
-                    <SelectItem value="ITB Mining Institute">ITB Mining Institute</SelectItem>
-                    <SelectItem value="Tekmira ESDM & Hexagon Mining">Tekmira ESDM &amp; Hexagon Mining</SelectItem>
-                    <SelectItem value="Mining Institute Indonesia">Mining Institute Indonesia</SelectItem>
-                    <SelectItem value="Schneider Electric & Komatsu Training Center">Schneider Electric &amp; Komatsu</SelectItem>
-                    <SelectItem value="PPM Manajemen">PPM Manajemen</SelectItem>
-                    <SelectItem value="Dale Carnegie Indonesia">Dale Carnegie Indonesia</SelectItem>
-                    <SelectItem value="Prasetiya Mulya Executive Learning">Prasetiya Mulya Executive Learning</SelectItem>
-                    <SelectItem value="Algoritma Data Science School">Algoritma Data Science School</SelectItem>
-                    <SelectItem value="SGS Indonesia">SGS Indonesia</SelectItem>
-                    <SelectItem value="MarkPlus Institute">MarkPlus Institute</SelectItem>
-                    <SelectItem value="Orica Mining Services & PPSDM">Orica Mining Services</SelectItem>
+                  <SelectContent className="max-h-60">
+                    {distinctVendors.map((v) => (
+                      <SelectItem key={v} value={v} className="text-xs">
+                        {v}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
@@ -1068,20 +1213,12 @@ export function EmployeeTrainingSubmission({
                   <SelectTrigger className="bg-white border-slate-300 text-xs">
                     <SelectValue placeholder="Pilih Tanggal Pelaksanaan" />
                   </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="15 - 19 Mei 2026">15 - 19 Mei 2026 (Batch 1)</SelectItem>
-                    <SelectItem value="08 - 12 Juni 2026">08 - 12 Juni 2026 (Batch 2)</SelectItem>
-                    <SelectItem value="10 - 14 Juni 2026">10 - 14 Juni 2026 (Batch 3)</SelectItem>
-                    <SelectItem value="13 - 17 Juli 2026">13 - 17 Juli 2026 (Batch 4)</SelectItem>
-                    <SelectItem value="20 - 24 Juli 2026">20 - 24 Juli 2026 (Batch 5)</SelectItem>
-                    <SelectItem value="10 - 14 Agustus 2026">10 - 14 Agustus 2026 (Batch 6)</SelectItem>
-                    <SelectItem value="18 - 22 Agustus 2026">18 - 22 Agustus 2026 (Batch 7)</SelectItem>
-                    <SelectItem value="07 - 11 September 2026">07 - 11 September 2026 (Batch 8)</SelectItem>
-                    <SelectItem value="14 - 18 September 2026">14 - 18 September 2026 (Batch 9)</SelectItem>
-                    <SelectItem value="05 - 09 Oktober 2026">05 - 09 Oktober 2026 (Batch 10)</SelectItem>
-                    <SelectItem value="12 - 16 Oktober 2026">12 - 16 Oktober 2026 (Batch 11)</SelectItem>
-                    <SelectItem value="09 - 13 November 2026">09 - 13 November 2026 (Batch 12)</SelectItem>
-                    <SelectItem value="14 - 18 Desember 2026">14 - 18 Desember 2026 (Batch 13)</SelectItem>
+                  <SelectContent className="max-h-60">
+                    {distinctDates.map((d) => (
+                      <SelectItem key={d} value={d} className="text-xs">
+                        {d}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
@@ -1112,14 +1249,12 @@ export function EmployeeTrainingSubmission({
                   <SelectTrigger className="bg-white border-slate-300 text-xs font-mono">
                     <SelectValue />
                   </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="CC-7120-MINING">CC-7120-MINING (Cost Center Tambang)</SelectItem>
-                    <SelectItem value="CC-7130-HSE">CC-7130-HSE (Cost Center Keselamatan K3)</SelectItem>
-                    <SelectItem value="CC-7140-ENGR">CC-7140-ENGR (Cost Center Engineering)</SelectItem>
-                    <SelectItem value="WBS-OPS-TRN-2026">WBS-OPS-TRN-2026 (WBS Operasional Pit)</SelectItem>
-                    <SelectItem value="WBS-HR-LEAD-2026">WBS-HR-LEAD-2026 (WBS Leadership Talent)</SelectItem>
-                    <SelectItem value="CC-7110-FINANCE">CC-7110-FINANCE (Cost Center Keuangan)</SelectItem>
-                    <SelectItem value="CC-7150-ENV">CC-7150-ENV (Cost Center Lingkungan Hidup)</SelectItem>
+                  <SelectContent className="max-h-60">
+                    {distinctBudgetCodes.map((bc) => (
+                      <SelectItem key={bc} value={bc} className="text-xs font-mono">
+                        {bc}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
@@ -1127,26 +1262,18 @@ export function EmployeeTrainingSubmission({
               {/* 9. DROPDOWN: Estimasi Biaya (Tier / Nilai) */}
               <div className="space-y-1">
                 <Label className="text-xs font-semibold text-slate-700">
-                  Estimasi Total Biaya Pelatihan <span className="text-red-500">*</span>
+                  Estimasi Total Biaya / Kategori TNA <span className="text-red-500">*</span>
                 </Label>
                 <Select value={formCostTier} onValueChange={setFormCostTier}>
                   <SelectTrigger className="bg-white border-slate-300 text-xs font-bold text-emerald-800">
-                    <SelectValue placeholder="Pilih Total Biaya" />
+                    <SelectValue placeholder="Pilih Total Biaya / Kategori" />
                   </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="Rp 7.700.000">Rp 7.700.000 (Inhouse Workshop)</SelectItem>
-                    <SelectItem value="Rp 8.850.000">Rp 8.850.000 (Inhouse Soft Skill)</SelectItem>
-                    <SelectItem value="Rp 12.100.000">Rp 12.100.000 (Inhouse Blasting Cert)</SelectItem>
-                    <SelectItem value="Rp 14.500.000">Rp 14.500.000 (Fleet Inhouse)</SelectItem>
-                    <SelectItem value="Rp 14.700.000">Rp 14.700.000 (Outhouse POP SMKP)</SelectItem>
-                    <SelectItem value="Rp 15.300.000">Rp 15.300.000 (Outhouse ISO Auditor)</SelectItem>
-                    <SelectItem value="Rp 15.600.000">Rp 15.600.000 (Inhouse Mine Planning)</SelectItem>
-                    <SelectItem value="Rp 16.300.000">Rp 16.300.000 (Outhouse Python AI)</SelectItem>
-                    <SelectItem value="Rp 17.400.000">Rp 17.400.000 (Outhouse POM SMKP)</SelectItem>
-                    <SelectItem value="Rp 18.500.000">Rp 18.500.000 (Inhouse Analytics Maintenance)</SelectItem>
-                    <SelectItem value="Rp 19.450.000">Rp 19.450.000 (Outhouse Finance)</SelectItem>
-                    <SelectItem value="Rp 22.050.000">Rp 22.050.000 (Outhouse ECDP Leadership)</SelectItem>
-                    <SelectItem value="Rp 24.250.000">Rp 24.250.000 (Outhouse Geoteknik Slope)</SelectItem>
+                  <SelectContent className="max-h-60">
+                    {distinctCostTiers.map((tier) => (
+                      <SelectItem key={tier} value={tier} className="text-xs">
+                        {tier}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
@@ -1161,11 +1288,11 @@ export function EmployeeTrainingSubmission({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="Wajib - Online Pre-Test SMKP">Wajib - Online Pre-Test SMKP</SelectItem>
-                    <SelectItem value="Wajib - Self-Assessment Competency Radar">Wajib - Self-Assessment Competency Radar</SelectItem>
-                    <SelectItem value="Wajib - Technical Baseline Exam">Wajib - Technical Baseline Exam</SelectItem>
-                    <SelectItem value="Opsional - Pre-Training Survey">Opsional - Pre-Training Survey</SelectItem>
-                    <SelectItem value="Tidak Ada Pre-Assessment">Tidak Ada Pre-Assessment</SelectItem>
+                    {distinctPreAssessments.map((pa) => (
+                      <SelectItem key={pa} value={pa} className="text-xs">
+                        {pa}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
@@ -1195,10 +1322,54 @@ export function EmployeeTrainingSubmission({
               </Button>
               <Button type="submit" disabled={submitting} className="gap-2 font-bold bg-primary text-slate-950 hover:bg-primary/90">
                 {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-                Kirim Pengajuan ke Atasan (Leader)
+                {editingRequestId ? "Simpan Perubahan Pengajuan" : "Kirim Pengajuan ke Atasan (Leader)"}
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog Konfirmasi Hapus Pengajuan Training */}
+      <Dialog
+        open={Boolean(deleteRequestTarget)}
+        onOpenChange={(open) => !open && setDeleteRequestTarget(null)}
+      >
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-base font-bold text-slate-900">
+              Batalkan &amp; Hapus Pengajuan?
+            </DialogTitle>
+            <DialogDescription className="text-xs text-slate-600 pt-1">
+              Anda akan membatalkan pengajuan{" "}
+              <strong className="font-mono text-slate-900">{deleteRequestTarget?.id}</strong> untuk{" "}
+              <strong className="text-slate-900">{deleteRequestTarget?.trainingTitle}</strong>.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={deletingRequest}
+              onClick={() => setDeleteRequestTarget(null)}
+            >
+              Tutup
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              disabled={deletingRequest}
+              onClick={handleConfirmDeleteRequest}
+              className="bg-red-600 hover:bg-red-700 text-white gap-1.5"
+            >
+              {deletingRequest ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Trash2 className="h-3.5 w-3.5" />
+              )}
+              <span>Ya, Hapus Pengajuan</span>
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

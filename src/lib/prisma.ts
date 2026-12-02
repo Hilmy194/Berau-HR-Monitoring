@@ -6,7 +6,12 @@ const globalForPrisma = globalThis as unknown as {
 
 if (
   globalForPrisma.prisma &&
-  (!("positionCertificationRequirement" in globalForPrisma.prisma) || !("careerOption" in globalForPrisma.prisma))
+  (
+    !("positionCertificationRequirement" in globalForPrisma.prisma) ||
+    !("careerOption" in globalForPrisma.prisma) ||
+    !("employeeMovement" in globalForPrisma.prisma) ||
+    !("weSignMovementStaging" in globalForPrisma.prisma)
+  )
 ) {
   globalForPrisma.prisma = undefined;
 }
@@ -21,10 +26,10 @@ export const prisma =
   new PrismaClient({
     datasources: runtimeDatabaseUrl
       ? {
-          db: {
-            url: runtimeDatabaseUrl,
-          },
-        }
+        db: {
+          url: runtimeDatabaseUrl,
+        },
+      }
       : undefined,
     log: process.env.NODE_ENV === "development" ? ["error", "warn"] : ["error"],
   });

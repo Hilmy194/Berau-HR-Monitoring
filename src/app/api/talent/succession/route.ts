@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
 import { isAdmin } from "@/lib/roles";
-import { prisma } from "@/lib/prisma";
 import { canAccessWorkspace } from "@/lib/workspace-access";
 import { WORKSPACE } from "@/lib/workspaces";
 import {
@@ -12,6 +11,8 @@ import {
 import {
   addSuccessorToPipeline,
   deleteSuccessorCandidate,
+  ensureSuccessionBaselineInDb,
+  findActiveSuccessorCandidate,
   getSuccessionPipelineFromDb,
   getSuccessionSummary,
   listAllSuccessorsDirectory,
@@ -110,6 +111,8 @@ export async function POST(req: Request) {
       const savedCand = updatedTarget.successors.find(
         (s) => s.name.toLowerCase().trim() === body.successorName.toLowerCase().trim()
       );
+      await ensureSuccessionBaselineInDb();
+
       const targetResult = await evaluateAndRankTargetByAi({
         targetId: updatedTarget.id,
         requestedBy: session.user.id,
@@ -176,6 +179,8 @@ export async function PATCH(req: Request) {
         );
       }
 
+      await ensureSuccessionBaselineInDb();
+
       const targetResult = await evaluateAndRankTargetByAi({
         targetId: body.targetId,
         requestedBy: session.user.id,
@@ -199,19 +204,11 @@ export async function PATCH(req: Request) {
         );
       }
 
-      const existingCandidate = body.candidateId
-        ? await prisma.successionCandidate.findUnique({
-            where: { id: body.candidateId },
-            include: { target: true },
-          })
-        : await prisma.successionCandidate.findFirst({
-            where: {
-              targetId: body.targetId,
-              status: "ACTIVE",
-              name: { equals: body.successorName.trim(), mode: "insensitive" },
-            },
-            include: { target: true },
-          });
+      const existingCandidate = await findActiveSuccessorCandidate({
+        candidateId: body.candidateId,
+        targetId: body.targetId,
+        successorName: body.successorName,
+      });
 
       if (!existingCandidate) {
         return NextResponse.json(

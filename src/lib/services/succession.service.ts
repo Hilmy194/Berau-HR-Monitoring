@@ -697,6 +697,18 @@ export async function buildEmployeeNikLookup(
     // ignore if bq_raw.p_emps schema is unavailable
   }
 
+  // Employee Movement (WeSign) snapshot lookup as extra fallback
+  try {
+    const moveRows = await prisma.employeeMovement.findMany({
+      select: { employeeName: true, employeeNik: true },
+    });
+    for (const m of moveRows) {
+      registerNikEntry(lookup, m.employeeName, m.employeeNik);
+    }
+  } catch {
+    // ignore if table unavailable
+  }
+
   return lookup;
 }
 
@@ -785,12 +797,138 @@ export function getSuccessionPipeline(targets: SuccessionTarget[] = SUCCESSION_D
   return targets;
 }
 
+let baselineSeedPromise: Promise<void> | null = null;
+
+/**
+ * Ensures the baseline `SUCCESSION_DATA` targets & candidates exist in PostgreSQL
+ * on freshly migrated/redeployed environments, with auto-enriched NIKs.
+ */
+export async function ensureSuccessionBaselineInDb(): Promise<void> {
+  if (baselineSeedPromise) return baselineSeedPromise;
+
+  baselineSeedPromise = (async () => {
+    try {
+      const existingCount = await prisma.successionTarget.count();
+      if (existingCount > 0) return;
+
+      const nikLookup = await buildEmployeeNikLookup();
+
+      for (const target of SUCCESSION_DATA) {
+        const resolvedIncumbentNik = isCleanNik(target.incumbentNik)
+          ? target.incumbentNik.trim()
+          : resolveNikFromLookup(nikLookup, target.incumbentName);
+
+        const dbTarget = await prisma.successionTarget.upsert({
+          where: { id: target.id },
+          create: {
+            id: target.id,
+            incumbentName: target.incumbentName,
+            incumbentNik: resolvedIncumbentNik ?? null,
+            positionTitle: target.positionTitle,
+            golongan: target.golongan ?? null,
+            directorate: target.directorate,
+            division: target.division,
+            department: target.department ?? null,
+            status: target.status,
+            periodYear: 2026,
+            isCurrentPeriod: true,
+          },
+          update: {
+            ...(resolvedIncumbentNik ? { incumbentNik: resolvedIncumbentNik } : {}),
+          },
+        });
+
+        for (let idx = 0; idx < target.successors.length; idx++) {
+          const cand = target.successors[idx];
+          const resolvedCandNik = isCleanNik(cand.nik)
+            ? cand.nik.trim()
+            : resolveNikFromLookup(nikLookup, cand.name);
+          const candidateId = `cand-${dbTarget.id}-${cand.name
+            .toLowerCase()
+            .replace(/[^a-z0-9]/g, "-")}`;
+
+          await prisma.successionCandidate.upsert({
+            where: { id: candidateId },
+            create: {
+              id: candidateId,
+              targetId: dbTarget.id,
+              name: cand.name,
+              nik: resolvedCandNik ?? null,
+              currentPosition: cand.currentPosition ?? null,
+              golongan: cand.golongan ?? null,
+              department: cand.department ?? null,
+              readiness: cand.readiness,
+              source: cand.source,
+              priorityOrder: cand.priorityOrder ?? idx + 1,
+              periodYear: 2026,
+              status: "ACTIVE",
+              notes: cand.notes ?? null,
+              nominatedBy: "HR Talent Committee (Official Succession Baseline)",
+            },
+            update: {
+              ...(resolvedCandNik ? { nik: resolvedCandNik } : {}),
+            },
+          });
+        }
+      }
+    } catch (err) {
+      console.warn("ensureSuccessionBaselineInDb skipped:", err);
+    } finally {
+      baselineSeedPromise = null;
+    }
+  })();
+
+  return baselineSeedPromise;
+}
+
+export async function findActiveSuccessorCandidate(params: {
+  candidateId?: string;
+  targetId?: string;
+  successorName?: string;
+}) {
+  await ensureSuccessionBaselineInDb();
+
+  if (params.candidateId) {
+    const byId = await prisma.successionCandidate.findUnique({
+      where: { id: params.candidateId },
+      include: { target: true },
+    });
+    if (byId) return byId;
+  }
+
+  if (params.targetId && params.successorName) {
+    const cleanName = params.successorName.trim();
+    const byExact = await prisma.successionCandidate.findFirst({
+      where: {
+        targetId: params.targetId,
+        status: "ACTIVE",
+        name: { equals: cleanName, mode: "insensitive" },
+      },
+      include: { target: true },
+    });
+    if (byExact) return byExact;
+
+    const targetCands = await prisma.successionCandidate.findMany({
+      where: { targetId: params.targetId, status: "ACTIVE" },
+      include: { target: true },
+    });
+    const byFuzzy = targetCands.find((c) => matchesName(c.name, cleanName));
+    if (byFuzzy) return byFuzzy;
+  }
+
+  return null;
+}
+
 /**
  * Mengambil master data pipeline suksesi langsung dari tabel PostgreSQL `succession_targets`
  * beserta seluruh kandidat aktif di `succession_candidates`.
  */
 export async function getSuccessionPipelineFromDb(periodYear?: number): Promise<SuccessionTarget[]> {
   try {
+    if (!periodYear || periodYear === 2026) {
+      await ensureSuccessionBaselineInDb();
+    }
+
     const dbTargets = await prisma.successionTarget.findMany({
       where: {
         ...(periodYear ? { periodYear } : { isCurrentPeriod: true }),
@@ -810,15 +948,32 @@ export async function getSuccessionPipelineFromDb(periodYear?: number): Promise<
         loadSuccessionAiScoreMap(),
       ]);
 
+      const nikFixPromises: Array<Promise<unknown>> = [];
+
       const mapped: SuccessionTarget[] = dbTargets.map((t) => {
         const resolvedIncumbentNik = isCleanNik(t.incumbentNik)
           ? t.incumbentNik.trim()
           : resolveNikFromLookup(nikLookup, t.incumbentName);
 
+        if (!isCleanNik(t.incumbentNik) && isCleanNik(resolvedIncumbentNik)) {
+          nikFixPromises.push(
+            prisma.successionTarget
+              .update({ where: { id: t.id }, data: { incumbentNik: resolvedIncumbentNik } })
+              .catch(() => null)
+          );
+        }
+
         const successors: SuccessorCandidate[] = t.candidates.map((c) => {
           const resolvedNik = isCleanNik(c.nik)
             ? c.nik.trim()
             : resolveNikFromLookup(nikLookup, c.name);
+          if (!isCleanNik(c.nik) && isCleanNik(resolvedNik)) {
+            nikFixPromises.push(
+              prisma.successionCandidate
+                .update({ where: { id: c.id }, data: { nik: resolvedNik } })
+                .catch(() => null)
+            );
+          }
           const aiScore = lookupAiScoreForCandidate(aiScoreMap, resolvedNik, c.name, t.positionTitle);
           return {
             id: c.id,
@@ -878,12 +1033,29 @@ export async function getSuccessionPipelineFromDb(periodYear?: number): Promise<
         };
       });
 
+      if (nikFixPromises.length > 0) {
+        void Promise.all(nikFixPromises);
+      }
+
       // Update in-memory cache
       SUCCESSION_DATA.splice(0, SUCCESSION_DATA.length, ...mapped);
       return mapped;
     }
   } catch (err) {
     console.warn("DB succession_targets query fallback to static:", err);
+  }
+  const fallbackLookup = await buildEmployeeNikLookup().catch(() => null);
+  if (fallbackLookup) {
+    return SUCCESSION_DATA.map((t) => ({
+      ...t,
+      incumbentNik: isCleanNik(t.incumbentNik)
+        ? t.incumbentNik
+        : resolveNikFromLookup(fallbackLookup, t.incumbentName),
+      successors: t.successors.map((s) => ({
+        ...s,
+        nik: isCleanNik(s.nik) ? s.nik : resolveNikFromLookup(fallbackLookup, s.name),
+      })),
+    }));
   }
   return SUCCESSION_DATA;
 }
@@ -1262,6 +1434,7 @@ export async function addSuccessorToPipeline(
   performedBy: string = "HR Administrator"
 ): Promise<SuccessionTarget> {
   try {
+    await ensureSuccessionBaselineInDb();
     const nikLookup = await buildEmployeeNikLookup();
     const resolvedIncumbentNik = isCleanNik(input.targetIncumbentNik)
       ? input.targetIncumbentNik.trim()
@@ -1431,22 +1604,11 @@ export async function updateSuccessorCandidate(
   performedBy: string = "HR Administrator",
   historyNote?: string
 ) {
-  const existingCandidate = input.candidateId
-    ? await prisma.successionCandidate.findUnique({
-        where: { id: input.candidateId },
-        include: { target: true },
-      })
-    : await prisma.successionCandidate.findFirst({
-        where: {
-          targetId: input.targetId,
-          status: "ACTIVE",
-          name: {
-            equals: (input.originalSuccessorName || input.successorName).trim(),
-            mode: "insensitive",
-          },
-        },
-        include: { target: true },
-      });
+  const existingCandidate = await findActiveSuccessorCandidate({
+    candidateId: input.candidateId,
+    targetId: input.targetId,
+    successorName: input.originalSuccessorName || input.successorName,
+  });
 
   if (!existingCandidate) {
     throw new Error("Data kandidat suksesor tidak ditemukan di database.");
@@ -1554,20 +1716,11 @@ export async function deleteSuccessorCandidate(
   },
   performedBy: string = "HR Administrator"
 ) {
-  const existingCandidate = params.candidateId
-    ? await prisma.successionCandidate.findUnique({
-        where: { id: params.candidateId },
-        include: { target: true },
-      })
-    : params.targetId && params.successorName
-    ? await prisma.successionCandidate.findFirst({
-        where: {
-          targetId: params.targetId,
-          name: { equals: params.successorName.trim(), mode: "insensitive" },
-        },
-        include: { target: true },
-      })
-    : null;
+  const existingCandidate = await findActiveSuccessorCandidate({
+    candidateId: params.candidateId,
+    targetId: params.targetId,
+    successorName: params.successorName,
+  });
 
   if (!existingCandidate) {
     throw new Error("Kandidat suksesor tidak ditemukan di database.");

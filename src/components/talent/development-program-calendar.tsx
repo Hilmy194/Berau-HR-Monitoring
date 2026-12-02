@@ -1,13 +1,19 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useEffect, useState, useMemo } from "react";
+import { useRouter } from "next/navigation";
 import {
   Calendar as CalendarIcon,
   ChevronLeft,
   ChevronRight,
+  Download,
   Filter,
   GraduationCap,
+  Loader2,
+  Pencil,
+  Plus,
   Sparkles,
+  Trash2,
   Users,
   Award,
   Layers,
@@ -19,10 +25,8 @@ import {
   DollarSign,
   Tag,
   Building2,
-  ExternalLink,
   X,
 } from "lucide-react";
-import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -30,6 +34,7 @@ import { Input } from "@/components/ui/input";
 import {
   Dialog,
   DialogContent,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogDescription,
@@ -42,6 +47,19 @@ import {
   type CadenceScheduleItem,
   type CadenceCategory,
 } from "@/lib/data/development-program-cadence";
+import {
+  RAW_REAL_TRAINING_CATALOG,
+  normalizeCatalogRecord,
+} from "@/lib/data/real-training-catalog";
+import { TrainingCatalogUploadDialog } from "@/components/learning/training-catalog-upload-dialog";
+import { TrainingCatalogItemDialog } from "@/components/learning/training-catalog-item-dialog";
+import { toast } from "sonner";
+import type { TrainingCatalogItem } from "@/lib/services/training-catalog.service";
+
+const FALLBACK_CATALOG_ITEMS: TrainingCatalogItem[] = RAW_REAL_TRAINING_CATALOG.map((row) => ({
+  ...normalizeCatalogRecord(row),
+  date: normalizeCatalogRecord(row).scheduleDate,
+}));
 
 // Daftar bulan periode People Capability 2027 Cadence (Nov 2026 s/d Des 2027)
 const TIMELINE_MONTHS = [
@@ -65,25 +83,65 @@ const DAYS_OF_WEEK = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
 
 export interface DevelopmentProgramCalendarProps {
   initialItems?: CadenceScheduleItem[];
+  catalogItems?: TrainingCatalogItem[];
+  canEditCatalog?: boolean;
 }
 
-export function DevelopmentProgramCalendar({ initialItems }: DevelopmentProgramCalendarProps = {}) {
-  const [viewMode, setViewMode] = useState<"CALENDAR" | "CADENCE_MATRIX">("CALENDAR");
+export function DevelopmentProgramCalendar({
+  initialItems,
+  catalogItems,
+  canEditCatalog = false,
+}: DevelopmentProgramCalendarProps = {}) {
+  const router = useRouter();
+  const [viewMode, setViewMode] = useState<
+    "CALENDAR" | "CADENCE_MATRIX" | "TRAINING_CATALOG_LIST"
+  >("CALENDAR");
   const [currentMonthKey, setCurrentMonthKey] = useState<string>("2026-11");
   const [selectedCategory, setSelectedCategory] = useState<CadenceCategory | "ALL">("ALL");
   const [searchQuery, setSearchQuery] = useState("");
+  const [catalogEntityFilter, setCatalogEntityFilter] = useState<string>("ALL");
+  const [catalogTnaFilter, setCatalogTnaFilter] = useState<string>("ALL");
   const [selectedDateIso, setSelectedDateIso] = useState<string | null>("2026-11-24");
   const [isDetailOpen, setIsDetailOpen] = useState(false);
+  const [catalogDialogOpen, setCatalogDialogOpen] = useState(false);
+  const [editingCatalogItem, setEditingCatalogItem] = useState<TrainingCatalogItem | null>(null);
+  const [deletingCatalogItem, setDeletingCatalogItem] = useState<TrainingCatalogItem | null>(null);
+  const [deletingCatalogLoading, setDeletingCatalogLoading] = useState(false);
 
   // Sumber data: Prioritaskan data dari database jika tersedia
   const allItems = useMemo(() => {
     return initialItems && initialItems.length > 0 ? initialItems : ALL_CADENCE_ITEMS;
   }, [initialItems]);
 
+  const [catalogList, setCatalogList] = useState<TrainingCatalogItem[]>(() =>
+    catalogItems && catalogItems.length > 0 ? catalogItems : FALLBACK_CATALOG_ITEMS
+  );
+
+  useEffect(() => {
+    if (catalogItems && catalogItems.length > 0) {
+      setCatalogList(catalogItems);
+    }
+  }, [catalogItems]);
+
+  const filteredCatalogList = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return catalogList.filter((item) => {
+      if (catalogEntityFilter !== "ALL" && item.entity !== catalogEntityFilter) return false;
+      if (catalogTnaFilter !== "ALL" && item.tnaStatus !== catalogTnaFilter) return false;
+      if (q) {
+        const hay = `${item.id} ${item.entity} ${item.rawTitle} ${item.trainingTitle} ${item.category} ${item.vendor} ${item.skill}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [catalogList, catalogEntityFilter, catalogTnaFilter, searchQuery]);
+
   const exclusiveDpItems = useMemo(() => allItems.filter((p) => p.category === "EXCLUSIVE_DP"), [allItems]);
   const inclusiveDpItems = useMemo(() => allItems.filter((p) => p.category === "INCLUSIVE_DP"), [allItems]);
   const eventProjectItems = useMemo(() => allItems.filter((p) => p.category === "EVENT_PROJECT"), [allItems]);
   const trainingItems = useMemo(() => allItems.filter((p) => p.category === "TRAINING_CATALOG"), [allItems]);
+  const bcCatalogCount = useMemo(() => catalogList.filter((c) => c.entity === "BC").length, [catalogList]);
+  const mtlCatalogCount = useMemo(() => catalogList.filter((c) => c.entity === "MTL").length, [catalogList]);
 
   // Bulan aktif saat ini
   const activeMonthInfo = useMemo(() => {
@@ -267,6 +325,18 @@ export function DevelopmentProgramCalendar({ initialItems }: DevelopmentProgramC
                   <Layers className="h-3.5 w-3.5" />
                   <span>Cadence Roadmap (Gantt)</span>
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode("TRAINING_CATALOG_LIST")}
+                  className={`px-3 py-1.5 rounded-lg font-bold flex items-center gap-1.5 transition-all ${
+                    viewMode === "TRAINING_CATALOG_LIST"
+                      ? "bg-white text-blue-700 shadow-xs"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  <BookOpen className="h-3.5 w-3.5" />
+                  <span>Katalog Training ({catalogList.length})</span>
+                </button>
               </div>
             </div>
           </div>
@@ -285,11 +355,19 @@ export function DevelopmentProgramCalendar({ initialItems }: DevelopmentProgramC
               </p>
               <span className="text-[10px] text-slate-500">JNDP, SMDP, MMDP, EMDP</span>
             </div>
-            <div className="bg-white/80 p-2.5 rounded-xl border border-slate-200/90 shadow-2xs">
+            <button
+              type="button"
+              onClick={() => setViewMode("TRAINING_CATALOG_LIST")}
+              className="text-left bg-white/80 hover:bg-blue-50/70 p-2.5 rounded-xl border border-slate-200/90 hover:border-blue-300 shadow-2xs transition-colors"
+            >
               <span className="text-[10px] font-semibold text-blue-700 uppercase tracking-wider block">Katalog Training</span>
-              <p className="text-sm sm:text-base font-black text-slate-900">{trainingItems.length} Sesi Terjadwal</p>
-              <span className="text-[10px] text-slate-500">STEM &amp; Non-STEM (POP, POM, AAT, Spry)</span>
-            </div>
+              <p className="text-sm sm:text-base font-black text-slate-900">
+                {catalogList.length} Program Resmi
+              </p>
+              <span className="text-[10px] text-slate-500">
+                BC: {bcCatalogCount} · MTL: {mtlCatalogCount} · {trainingItems.length} Sesi
+              </span>
+            </button>
             <div className="bg-white/80 p-2.5 rounded-xl border border-slate-200/90 shadow-2xs">
               <span className="text-[10px] font-semibold text-amber-700 uppercase tracking-wider block">Event &amp; Project</span>
               <p className="text-sm sm:text-base font-black text-slate-900">{eventProjectItems.length} Inisiatif Strategis</p>
@@ -745,11 +823,11 @@ export function DevelopmentProgramCalendar({ initialItems }: DevelopmentProgramC
                     </tr>
                   ))}
 
-                  {/* GROUP 4: TRAINING KATALOG BERAU COAL */}
+                  {/* GROUP 4: TRAINING KATALOG RESMI BC & MTL */}
                   <tr className="bg-blue-800 text-white font-bold text-xs">
                     <td colSpan={18} className="px-3 py-1.5 flex items-center justify-between">
-                      <span>Jadwal Pelatihan (Katalog Training Berau Coal) ({trainingItems.length} Sesi)</span>
-                      <span className="text-[10px] font-normal text-blue-200">STEM &amp; Non-STEM Courses</span>
+                      <span>Jadwal Pelatihan (Katalog Training Resmi BC &amp; MTL) ({trainingItems.length} Sesi)</span>
+                      <span className="text-[10px] font-normal text-blue-200">Klik Katalog Training ({catalogList.length}) untuk daftar lengkap</span>
                     </td>
                   </tr>
                   {trainingItems.map((p) => (
@@ -804,7 +882,273 @@ export function DevelopmentProgramCalendar({ initialItems }: DevelopmentProgramC
             </p>
           </div>
         )}
+
+        {/* ========================================================================= */}
+        {/* VIEW 3: KATALOG TRAINING LENGKAP (BC & MTL DARI POSTGRESQL)               */}
+        {/* ========================================================================= */}
+        {viewMode === "TRAINING_CATALOG_LIST" && (
+          <div className="p-4 sm:p-5 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h4 className="text-sm font-bold text-slate-900">
+                  Katalog Training Resmi (BC &amp; MTL) — {filteredCatalogList.length} dari {catalogList.length} Program
+                </h4>
+                <p className="text-xs text-slate-500">
+                  Data diambil langsung dari tabel <code className="font-mono">training_catalog</code> di PostgreSQL.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  value={catalogEntityFilter}
+                  onChange={(e) => setCatalogEntityFilter(e.target.value)}
+                  className="h-8 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700"
+                >
+                  <option value="ALL">Semua Entitas ({catalogList.length})</option>
+                  <option value="BC">BC ({bcCatalogCount})</option>
+                  <option value="MTL">MTL ({mtlCatalogCount})</option>
+                </select>
+                <select
+                  value={catalogTnaFilter}
+                  onChange={(e) => setCatalogTnaFilter(e.target.value)}
+                  className="h-8 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700"
+                >
+                  <option value="ALL">Semua TNA</option>
+                  <option value="TNA">TNA</option>
+                  <option value="NON TNA">NON TNA</option>
+                </select>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    window.location.href = "/api/learning/training-catalog?format=csv";
+                  }}
+                  className="h-8 text-xs gap-1.5"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  <span>Export / Template CSV</span>
+                </Button>
+                {canEditCatalog && (
+                  <>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setEditingCatalogItem(null);
+                        setCatalogDialogOpen(true);
+                      }}
+                      className="h-8 text-xs gap-1 border-emerald-300 text-emerald-800 hover:bg-emerald-50"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      <span>Tambah Item</span>
+                    </Button>
+                    <TrainingCatalogUploadDialog
+                      onImported={(latest) => {
+                        setCatalogList(latest);
+                        router.refresh();
+                      }}
+                    />
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="overflow-x-auto border rounded-xl border-slate-200 max-h-[540px]">
+              <table className="w-full text-xs text-left border-collapse">
+                <thead className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-600 sticky top-0 z-10 border-b">
+                  <tr>
+                    <th className="px-3 py-2.5 font-bold">ID</th>
+                    <th className="px-3 py-2.5 font-bold">Entitas</th>
+                    <th className="px-3 py-2.5 font-bold">Nama Kegiatan Standar</th>
+                    <th className="px-3 py-2.5 font-bold">Kategori</th>
+                    <th className="px-3 py-2.5 font-bold">Vendor</th>
+                    <th className="px-3 py-2.5 font-bold">Moda</th>
+                    <th className="px-3 py-2.5 font-bold">TNA</th>
+                    {canEditCatalog && (
+                      <th className="px-3 py-2.5 font-bold text-right">Aksi</th>
+                    )}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 bg-white">
+                  {filteredCatalogList.length === 0 ? (
+                    <tr>
+                      <td colSpan={canEditCatalog ? 8 : 7} className="px-3 py-8 text-center text-slate-500">
+                        Tidak ada program yang cocok dengan filter pencarian.
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredCatalogList.map((item) => {
+                      const hasRawDiff =
+                        item.rawTitle &&
+                        item.rawTitle.trim().toLowerCase() !== item.trainingTitle.trim().toLowerCase();
+                      return (
+                        <tr key={item.id} className="hover:bg-blue-50/40 transition-colors">
+                          <td className="px-3 py-2 font-mono font-semibold text-slate-700 whitespace-nowrap">
+                            {item.id}
+                          </td>
+                          <td className="px-3 py-2 whitespace-nowrap">
+                            <Badge
+                              variant="outline"
+                              className={
+                                item.entity === "MTL"
+                                  ? "border-amber-300 bg-amber-50 text-amber-800 text-[10px]"
+                                  : "border-emerald-300 bg-emerald-50 text-emerald-800 text-[10px]"
+                              }
+                            >
+                              {item.entity}
+                            </Badge>
+                          </td>
+                          <td className="px-3 py-2">
+                            <p className="font-semibold text-slate-900">{item.trainingTitle}</p>
+                            {hasRawDiff && (
+                              <p className="text-[11px] text-slate-500">Asli: {item.rawTitle}</p>
+                            )}
+                          </td>
+                          <td className="px-3 py-2 whitespace-nowrap">
+                            <Badge variant="outline" className="text-[10px]">
+                              {item.category}
+                            </Badge>
+                          </td>
+                          <td className="px-3 py-2 text-slate-700">{item.vendor}</td>
+                          <td className="px-3 py-2 whitespace-nowrap">
+                            <Badge variant="outline" className="text-[10px] text-slate-600">
+                              {item.trainingType}
+                            </Badge>
+                          </td>
+                          <td className="px-3 py-2 whitespace-nowrap">
+                            <Badge
+                              variant="outline"
+                              className={
+                                item.tnaStatus === "TNA"
+                                  ? "border-teal-300 bg-teal-50 text-teal-800 text-[10px]"
+                                  : "border-slate-200 bg-slate-100 text-slate-600 text-[10px]"
+                              }
+                            >
+                              {item.tnaStatus}
+                            </Badge>
+                          </td>
+                          {canEditCatalog && (
+                            <td className="px-3 py-2 whitespace-nowrap text-right">
+                              <div className="inline-flex items-center justify-end gap-1">
+                                <Button
+                                  type="button"
+                                  size="icon"
+                                  variant="ghost"
+                                  title={`Edit ${item.id}`}
+                                  onClick={() => {
+                                    setEditingCatalogItem(item);
+                                    setCatalogDialogOpen(true);
+                                  }}
+                                  className="h-7 w-7 text-slate-600 hover:text-slate-900"
+                                >
+                                  <Pencil className="h-3.5 w-3.5" />
+                                </Button>
+                                <Button
+                                  type="button"
+                                  size="icon"
+                                  variant="ghost"
+                                  title={`Hapus ${item.id}`}
+                                  onClick={() => setDeletingCatalogItem(item)}
+                                  className="h-7 w-7 text-red-600 hover:bg-red-50 hover:text-red-700"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </Button>
+                              </div>
+                            </td>
+                          )}
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
       </Card>
+
+      <TrainingCatalogItemDialog
+        open={catalogDialogOpen}
+        onOpenChange={(open) => {
+          setCatalogDialogOpen(open);
+          if (!open) setEditingCatalogItem(null);
+        }}
+        editingItem={editingCatalogItem}
+        onSaved={(savedItem, isNew) => {
+          setCatalogList((prev) =>
+            isNew
+              ? [...prev, savedItem].sort((a, b) => a.id.localeCompare(b.id))
+              : prev.map((c) => (c.id === savedItem.id ? savedItem : c))
+          );
+          router.refresh();
+        }}
+      />
+
+      <Dialog
+        open={Boolean(deletingCatalogItem)}
+        onOpenChange={(open) => !open && setDeletingCatalogItem(null)}
+      >
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-base font-bold text-slate-900">
+              Hapus Item Katalog Training?
+            </DialogTitle>
+            <DialogDescription className="text-xs text-slate-600 pt-1">
+              Anda akan menghapus <strong className="font-mono">{deletingCatalogItem?.id}</strong>{" "}
+              (<strong>{deletingCatalogItem?.trainingTitle}</strong>) dari database PostgreSQL.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={deletingCatalogLoading}
+              onClick={() => setDeletingCatalogItem(null)}
+            >
+              Batal
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              disabled={deletingCatalogLoading}
+              onClick={async () => {
+                if (!deletingCatalogItem) return;
+                setDeletingCatalogLoading(true);
+                try {
+                  const res = await fetch(
+                    `/api/learning/training-catalog/${encodeURIComponent(deletingCatalogItem.id)}`,
+                    { method: "DELETE" }
+                  );
+                  const data = await res.json().catch(() => ({}));
+                  if (!res.ok) {
+                    throw new Error(data.error || "Gagal menghapus item katalog.");
+                  }
+                  setCatalogList((prev) =>
+                    prev.filter((c) => c.id !== deletingCatalogItem.id)
+                  );
+                  toast.success(`Item ${deletingCatalogItem.id} berhasil dihapus.`);
+                  setDeletingCatalogItem(null);
+                  router.refresh();
+                } catch (err: any) {
+                  toast.error(err?.message || "Gagal menghapus item katalog.");
+                } finally {
+                  setDeletingCatalogLoading(false);
+                }
+              }}
+              className="bg-red-600 hover:bg-red-700 text-white gap-1.5"
+            >
+              {deletingCatalogLoading ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Trash2 className="h-3.5 w-3.5" />
+              )}
+              <span>Ya, Hapus Item</span>
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* ========================================================================= */}
       {/* 2. POPUP MODAL DETAIL AGENDA PER TANGGAL YANG DIKLIK                      */}
@@ -905,7 +1249,7 @@ export function DevelopmentProgramCalendar({ initialItems }: DevelopmentProgramC
                         Pelatihan / Training Terjadwal ({selectedAgenda.trainings.length})
                       </span>
                       <Badge className="bg-blue-100 text-blue-800 text-[10px]">
-                        Katalog Training Berau Coal
+                        Katalog Training Resmi BC &amp; MTL
                       </Badge>
                     </h5>
 
@@ -917,7 +1261,12 @@ export function DevelopmentProgramCalendar({ initialItems }: DevelopmentProgramC
                         >
                           <div className="flex items-start justify-between gap-2">
                             <div>
-                              <div className="flex items-center gap-1.5">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                {trn.code && (
+                                  <Badge variant="outline" className="font-mono text-[10px] text-slate-700">
+                                    {trn.code}
+                                  </Badge>
+                                )}
                                 <Badge className="bg-blue-600 text-white text-[10px]">
                                   {trn.stemType}
                                 </Badge>
@@ -930,11 +1279,11 @@ export function DevelopmentProgramCalendar({ initialItems }: DevelopmentProgramC
                                 Lembaga / Vendor: <strong>{trn.vendorOrProvider}</strong>
                               </p>
                             </div>
-                            {trn.estimatedCost && (
+                            {Boolean(trn.estimatedCost && trn.estimatedCost > 0) && (
                               <div className="text-right">
                                 <span className="text-[10px] text-slate-400 block">Total Biaya</span>
                                 <span className="font-bold text-xs text-emerald-700">
-                                  Rp {trn.estimatedCost.toLocaleString("id-ID")}
+                                  Rp {trn.estimatedCost!.toLocaleString("id-ID")}
                                 </span>
                               </div>
                             )}
@@ -959,15 +1308,6 @@ export function DevelopmentProgramCalendar({ initialItems }: DevelopmentProgramC
                               <span className="text-slate-400">Target Karyawan:</span>{" "}
                               <span className="text-slate-700 font-medium">{trn.targetAudience}</span>
                             </div>
-                          </div>
-
-                          <div className="flex items-center justify-end gap-2 pt-1 border-t border-slate-100">
-                            <Button asChild size="sm" variant="outline" className="h-7 text-xs gap-1 text-blue-700 hover:text-blue-800">
-                              <Link href="/trainings">
-                                <span>Ajukan Training Ini (POV Karyawan)</span>
-                                <ExternalLink className="h-3 w-3" />
-                              </Link>
-                            </Button>
                           </div>
                         </div>
                       ))}

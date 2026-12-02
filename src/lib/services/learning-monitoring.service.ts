@@ -96,6 +96,45 @@ export class LearningMonitoringConflictError extends Error {
   }
 }
 
+export async function deleteLearningMonitoring(
+  actorId: string,
+  employeePersonnelNumber: string,
+  activityKey: string
+) {
+  const emp = employeePersonnelNumber.trim();
+  const key = activityKey.trim();
+  if (!emp || !key) {
+    throw new Error("Personnel number dan activity key wajib diisi.");
+  }
+
+  const existing = await prisma.learningMonitoring.findUnique({
+    where: {
+      employeePersonnelNumber_activityKey: {
+        employeePersonnelNumber: emp,
+        activityKey: key,
+      },
+    },
+  });
+
+  if (!existing) {
+    throw new Error("Data aktivitas monitoring Learning tidak ditemukan.");
+  }
+
+  await prisma.learningMonitoring.delete({
+    where: { id: existing.id },
+  });
+
+  await logAudit({
+    action: "DELETE_LEARNING_MONITORING",
+    entity: "LearningMonitoring",
+    entityId: existing.id,
+    userId: actorId,
+    details: `${emp}:${key}`,
+  });
+
+  return { id: existing.id, employeePersonnelNumber: emp, activityKey: key };
+}
+
 function cleanNullable(value: string | null | undefined) {
   const clean = value?.trim();
   return clean || null;

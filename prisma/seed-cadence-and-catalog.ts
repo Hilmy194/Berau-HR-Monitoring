@@ -1,7 +1,7 @@
 import "./load-env";
 import { PrismaClient } from "@prisma/client";
 import { ALL_CADENCE_ITEMS } from "../src/lib/data/development-program-cadence";
-import { DUMMY_TRAINING_CATALOG } from "../src/lib/services/training-catalog.service";
+import { REAL_TRAINING_CATALOG } from "../src/lib/services/training-catalog.service";
 
 const dbUrl = process.env.DIRECT_URL ?? process.env.DATABASE_URL;
 const prisma = new PrismaClient(
@@ -11,17 +11,24 @@ const prisma = new PrismaClient(
 async function main() {
   console.log("=== SEEDING CADENCE & TRAINING CATALOG TO POSTGRESQL ===");
 
-  // 1. Seed Training Catalog (15 items)
-  console.log(`Seeding ${DUMMY_TRAINING_CATALOG.length} items to training_catalog...`);
-  for (const item of DUMMY_TRAINING_CATALOG) {
+  // 1. Replace legacy dummy TRN-BC-* & upsert Real Training Catalog (117 items)
+  await prisma.trainingCatalog.deleteMany({
+    where: { id: { startsWith: "TRN-BC-" } },
+  });
+  console.log(`Seeding ${REAL_TRAINING_CATALOG.length} items to training_catalog...`);
+  for (const item of REAL_TRAINING_CATALOG) {
     await prisma.trainingCatalog.upsert({
       where: { id: item.id },
       create: {
         id: item.id,
+        entity: item.entity,
+        rawTitle: item.rawTitle,
         trainingTitle: item.trainingTitle,
+        category: item.category,
         skill: item.skill,
         stemType: item.stemType,
         trainingType: item.trainingType,
+        tnaStatus: item.tnaStatus,
         vendor: item.vendor,
         cost: item.cost,
         flightCost: item.flightCost,
@@ -36,10 +43,14 @@ async function main() {
         description: item.description,
       },
       update: {
+        entity: item.entity,
+        rawTitle: item.rawTitle,
         trainingTitle: item.trainingTitle,
+        category: item.category,
         skill: item.skill,
         stemType: item.stemType,
         trainingType: item.trainingType,
+        tnaStatus: item.tnaStatus,
         vendor: item.vendor,
         cost: item.cost,
         flightCost: item.flightCost,

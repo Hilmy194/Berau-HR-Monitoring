@@ -56,9 +56,15 @@ export default async function EmployeeTrainingsPage() {
   const employeeInDakar = resolveEmployeeForSession(allEmployeesMaster, session.user);
 
   let nik = "-";
-  let name = session.user.name || "Administrator";
-  let position = session.user.role === "SUPER_ADMIN" ? "Super Administrator" : "Administrator";
-  let department = "IT & HR System Administration";
+  let name = session.user.name || "Karyawan";
+  let position =
+    session.user.role === "SUPER_ADMIN"
+      ? "Super Administrator"
+      : session.user.role === "HR_ADMIN" || session.user.role === "MANAGER"
+        ? "Administrator"
+        : "Karyawan";
+  let department =
+    session.user.role === "NEW_HIRE" ? "PT Berau Coal" : "IT & HR System Administration";
   let division = "HEAD OFFICE";
   const isNonEmployee = !employeeInDakar;
 

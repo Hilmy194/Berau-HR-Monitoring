@@ -6,10 +6,13 @@ import { CascadingFilterBar } from "@/components/admin/cascading-filter-bar";
 import { DevelopmentProgramCalendar } from "@/components/talent/development-program-calendar";
 import { getDevelopmentProgramPageData } from "@/lib/services/hr-modules.service";
 import { listCadenceScheduleFromDb } from "@/lib/services/development-program-cadence.service";
+import { listTrainingCatalog } from "@/lib/services/training-catalog.service";
 import { formatDate } from "@/lib/utils";
 import { isTalentRetentionName } from "@/lib/data/talent-retention-list";
 import { getSession } from "@/lib/session";
-import { isSuperAdmin } from "@/lib/roles";
+import { isAdmin, isSuperAdmin } from "@/lib/roles";
+import { canAccessWorkspace } from "@/lib/workspace-access";
+import { WORKSPACE } from "@/lib/workspaces";
 
 export const metadata = { title: "Development Program - Harmoni" };
 
@@ -49,12 +52,18 @@ export default async function DevelopmentProgramPage({
 }: {
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
-  const [filters, session, cadenceItems] = await Promise.all([
+  const [filters, session, cadenceItems, catalogItems] = await Promise.all([
     searchParams,
     getSession(),
     listCadenceScheduleFromDb(),
+    listTrainingCatalog(),
   ]);
   const isSuper = isSuperAdmin(session?.user?.role);
+  const canEditCatalog = session?.user
+    ? isAdmin(session.user.role) ||
+      (await canAccessWorkspace(session.user.id, session.user.role, WORKSPACE.TALENT, "EDITOR")) ||
+      (await canAccessWorkspace(session.user.id, session.user.role, WORKSPACE.LEARNING, "EDITOR"))
+    : false;
   const { rows, options } = await getDevelopmentProgramPageData(filters);
 
   // Compute quick summary stats
@@ -105,7 +114,11 @@ export default async function DevelopmentProgramPage({
       </div>
 
       {/* 1. Interactive People Capability Cadence & Training Calendar */}
-      <DevelopmentProgramCalendar initialItems={cadenceItems} />
+      <DevelopmentProgramCalendar
+        initialItems={cadenceItems}
+        catalogItems={catalogItems}
+        canEditCatalog={canEditCatalog}
+      />
 
       {/* 2. Historical BigQuery Employee Participation & Evaluation */}
       <div className="pt-6 border-t border-slate-200 space-y-4">

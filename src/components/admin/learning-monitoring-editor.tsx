@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { BookOpenCheck, Loader2, Pencil, Plus, Sparkles } from "lucide-react";
+import { BookOpenCheck, Loader2, Pencil, Plus, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -12,7 +12,16 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { learningStatuses } from "@/lib/learning-monitoring-status";
 import type { LearningActivityType, LearningMonitoringStatus } from "@/lib/services/learning-monitoring.service";
-import { DUMMY_TRAINING_CATALOG, type TrainingCatalogItem } from "@/lib/services/training-catalog.service";
+import {
+  RAW_REAL_TRAINING_CATALOG,
+  normalizeCatalogRecord,
+} from "@/lib/data/real-training-catalog";
+import type { TrainingCatalogItem } from "@/lib/services/training-catalog.service";
+
+const FALLBACK_CATALOG: TrainingCatalogItem[] = RAW_REAL_TRAINING_CATALOG.map((row) => ({
+  ...normalizeCatalogRecord(row),
+  date: normalizeCatalogRecord(row).scheduleDate,
+}));
 
 export type EditableLearningActivity = {
   employeePersonnelNumber: string;
@@ -51,19 +60,24 @@ export function LearningMonitoringEditor({
   activity,
   mode = "edit",
   onSaved,
+  onDeleted,
 }: {
   activity: EditableLearningActivity;
   mode?: "edit" | "create";
   onSaved?: (updatedActivity: EditableLearningActivity) => void;
+  onDeleted?: (employeePersonnelNumber: string, activityKey: string) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [form, setForm] = useState<EditableLearningActivity>(() => ({
     ...activity,
     budget: extractBudgetFromActivity(activity),
     successCriteria: cleanSuccessCriteriaOnly(activity.successCriteria),
   }));
   const [selectedCatalogId, setSelectedCatalogId] = useState<string>("");
+  const [catalogOptions, setCatalogOptions] = useState<TrainingCatalogItem[]>(FALLBACK_CATALOG);
   const router = useRouter();
 
   useEffect(() => {
@@ -73,22 +87,44 @@ export function LearningMonitoringEditor({
       successCriteria: cleanSuccessCriteriaOnly(activity.successCriteria),
     });
     setSelectedCatalogId("");
+    setConfirmDelete(false);
   }, [activity]);
+
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    fetch("/api/learning/training-catalog")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && Array.isArray(data?.catalog) && data.catalog.length > 0) {
+          setCatalogOptions(data.catalog);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [open]);
 
   const handleSelectCatalog = (catalogId: string) => {
     setSelectedCatalogId(catalogId);
-    const item = DUMMY_TRAINING_CATALOG.find((c) => c.id === catalogId);
+    const item = catalogOptions.find((c) => c.id === catalogId);
     if (!item) return;
+
+    const formattedBudget =
+      item.totalCost > 0
+        ? `Rp ${item.totalCost.toLocaleString("id-ID")} (${item.budgetCode})`
+        : `${item.tnaStatus} (${item.budgetCode})`;
 
     setForm((current) => ({
       ...current,
       programName: `[${item.id}] ${item.trainingTitle}`,
-      provider: `${item.vendor} (${item.stemType} - ${item.trainingType})`,
+      provider: `${item.vendor} (${item.entity} · ${item.trainingType})`,
       skillImprovement: item.skill,
       timeline: item.date,
-      budget: `Rp ${item.totalCost.toLocaleString("id-ID")} (${item.budgetCode})`,
-      successCriteria: `Kelulusan sertifikasi evaluasi & pemenuhan pre-assessment: ${item.preAssessmentRequired}`,
-      notes: `Disesuaikan oleh Leader dari Katalog Pelatihan (${item.budgetCode}).`,
+      budget: formattedBudget,
+      successCriteria: `Kelulusan sertifikasi/evaluasi & pemenuhan pre-assessment: ${item.preAssessmentRequired}`,
+      notes: `Disesuaikan oleh Leader dari Katalog Pelatihan (${item.id} · ${item.tnaStatus}).`,
     }));
     toast.info(`Memuat detail pelatihan: ${item.trainingTitle}`);
   };
@@ -150,6 +186,44 @@ export function LearningMonitoringEditor({
     }
   }
 
+  const canDeleteSavedActivity =
+    mode === "edit" &&
+    (activity.version > 0 || activity.activityKey.startsWith("CUSTOM:"));
+  const isCustomActivity = activity.activityKey.startsWith("CUSTOM:");
+
+  async function removeActivity() {
+    setDeleting(true);
+    try {
+      const response = await fetch("/api/learning/monitoring", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          employeePersonnelNumber: form.employeePersonnelNumber,
+          activityKey: form.activityKey,
+        }),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        toast.error(body.error ?? "Gagal menghapus aktivitas IDP.");
+        return;
+      }
+
+      toast.success(
+        isCustomActivity
+          ? "Aktivitas IDP berhasil dihapus."
+          : "Penyesuaian Leader dihapus & dikembalikan ke baseline AI."
+      );
+      setConfirmDelete(false);
+      setOpen(false);
+      onDeleted?.(form.employeePersonnelNumber, form.activityKey);
+      router.refresh();
+    } catch {
+      toast.error("Terjadi kesalahan saat menghapus aktivitas IDP.");
+    } finally {
+      setDeleting(false);
+    }
+  }
+
   const field = (key: keyof EditableLearningActivity, value: string) =>
     setForm((current) => ({ ...current, [key]: value }));
 
@@ -185,14 +259,15 @@ export function LearningMonitoringEditor({
               <SelectValue placeholder="-- Pilih Program dari Katalog Pelatihan --" />
             </SelectTrigger>
             <SelectContent className="max-h-64">
-              {DUMMY_TRAINING_CATALOG.map((c) => (
+              {catalogOptions.map((c) => (
                 <SelectItem key={c.id} value={c.id} className="text-xs py-2">
                   <div className="flex flex-col">
                     <span className="font-semibold text-slate-900">
-                      [{c.stemType}] {c.trainingTitle}
+                      [{c.id} · {c.entity}] {c.trainingTitle}
                     </span>
                     <span className="text-[11px] text-slate-500">
-                      {c.vendor} · Rp {c.totalCost.toLocaleString("id-ID")} · {c.budgetCode}
+                      {c.vendor} · {c.category} · {c.trainingType} · {c.tnaStatus}
+                      {c.totalCost > 0 ? ` · Rp ${c.totalCost.toLocaleString("id-ID")}` : ""}
                     </span>
                   </div>
                 </SelectItem>
@@ -308,14 +383,54 @@ export function LearningMonitoringEditor({
           </FormField>
         </div>
 
-        <DialogFooter className="pt-3 border-t">
-          <Button type="button" variant="outline" onClick={() => setOpen(false)} disabled={saving}>
-            Batal
-          </Button>
-          <Button type="button" onClick={save} disabled={saving} className="gap-2 font-bold bg-primary text-slate-950 hover:bg-primary/90">
-            {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-            {mode === "create" ? "Tambah Aktivitas" : "Simpan Penyesuaian Leader"}
-          </Button>
+        <DialogFooter className="pt-3 border-t flex flex-wrap items-center justify-between gap-2 sm:justify-between">
+          <div>
+            {canDeleteSavedActivity &&
+              (!confirmDelete ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setConfirmDelete(true)}
+                  disabled={saving || deleting}
+                  className="gap-1.5 border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  {isCustomActivity ? "Hapus Aktivitas" : "Hapus Penyesuaian"}
+                </Button>
+              ) : (
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="destructive"
+                    onClick={removeActivity}
+                    disabled={deleting}
+                    className="gap-1.5"
+                  >
+                    {deleting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                    Ya, Hapus
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setConfirmDelete(false)}
+                    disabled={deleting}
+                  >
+                    Batal Hapus
+                  </Button>
+                </div>
+              ))}
+          </div>
+          <div className="flex items-center gap-2 ml-auto">
+            <Button type="button" variant="outline" onClick={() => setOpen(false)} disabled={saving || deleting}>
+              Batal
+            </Button>
+            <Button type="button" onClick={save} disabled={saving || deleting} className="gap-2 font-bold bg-primary text-slate-950 hover:bg-primary/90">
+              {saving && <Loader2 className="h-4 w-4 animate-spin" />}
+              {mode === "create" ? "Tambah Aktivitas" : "Simpan Penyesuaian Leader"}
+            </Button>
+          </div>
         </DialogFooter>
       </DialogContent>
     </Dialog>

@@ -34,7 +34,7 @@ export async function listCadenceScheduleFromDb(): Promise<CadenceScheduleItem[]
         activeMonths: r.activeMonths,
         colorTone: r.colorTone as "emerald" | "blue" | "purple" | "amber" | "rose" | "teal",
         stemType: (r.stemType as "STEM" | "Non-STEM") ?? undefined,
-        trainingType: (r.trainingType as "Inhouse" | "Outhouse") ?? undefined,
+        trainingType: (r.trainingType as "Inhouse" | "Public" | "Outhouse") ?? undefined,
         description: r.description ?? undefined,
       }));
     }

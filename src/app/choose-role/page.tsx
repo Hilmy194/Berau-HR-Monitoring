@@ -262,7 +262,7 @@ export default async function ChooseRolePage() {
                   02 / Team Leadership &amp; Mentoring
                 </p>
                 <h2 className="text-xl font-bold tracking-tight text-white transition-colors duration-200 group-hover:text-slate-950 leading-snug">
-                  Leader / Atasan Tim
+                  Leader
                 </h2>
                 <p className="mt-1 text-xs leading-relaxed text-slate-400 transition-colors duration-200 group-hover:text-slate-900/80">
                   Fokus meninjau keselarasan IDP anggota langsung, penyesuaian kriteria AI, dan persetujuan pengajuan training.
@@ -311,7 +311,7 @@ export default async function ChooseRolePage() {
                   02 / Team Leadership &amp; Mentoring
                 </p>
                 <h2 className="text-xl font-bold tracking-tight text-slate-400 line-through decoration-slate-600 leading-snug">
-                  Leader / Atasan Tim
+                  Leader
                 </h2>
                 <p className="mt-1 text-xs leading-relaxed text-slate-500">
                   Menu ini khusus diperuntukkan bagi atasan tim yang memiliki anggota langsung di Struktur Organisasi (SO).

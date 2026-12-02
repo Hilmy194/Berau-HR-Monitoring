@@ -40,6 +40,7 @@ type TalentAiRequest = {
   targetPosition?: string;
   selectedCandidateIds?: string[];
   requestedBy: string;
+  forceRefresh?: boolean;
 };
 
 const skillGapSchema = z.object({
@@ -97,6 +98,7 @@ function coerceStringArray(maxItems: number = 5) {
 }
 
 const employeeInsightSchema = z.object({
+  aiFitScore: z.coerce.number().min(0).max(100).optional(),
   readinessCategory: z.preprocess((val) => {
     if (typeof val === "string") {
       const s = val.trim().toUpperCase().replace(/[\s-]+/g, "_");
@@ -295,6 +297,15 @@ const employeeInsightJsonSchema = {
   ],
 };
 
+const successionIdpJsonSchema = {
+  ...employeeInsightJsonSchema,
+  properties: {
+    aiFitScore: { type: "number" },
+    ...employeeInsightJsonSchema.properties,
+  },
+  required: ["aiFitScore", ...employeeInsightJsonSchema.required],
+};
+
 const comparisonInsightJsonSchema = {
   type: "object",
   additionalProperties: false,
@@ -438,7 +449,9 @@ export async function runTalentAiAnalysis(request: TalentAiRequest) {
     responseSchemaVersion: TALENT_AI_RESPONSE_SCHEMA_VERSION,
     context,
   }));
-  const existing = await findReusableAnalysis(request, context.targetPosition, inputHash);
+  const existing = request.forceRefresh
+    ? null
+    : await findReusableAnalysis(request, context.targetPosition, inputHash);
   if (existing?.structuredResult) {
     return serializeAnalysis(existing, true);
   }
@@ -1483,7 +1496,14 @@ async function callOpenAi(context: SanitizedContext): Promise<AiOutput> {
   const model = process.env.OPENAI_MODEL ?? process.env.OPENAI_TALENT_MODEL ?? "gpt-5-mini";
   const isComparison = Boolean(context.candidates?.length);
   const isCareerPath = context.analysisType === "CAREER_PATH";
-  const responseSchema = isCareerPath ? careerPathInsightJsonSchema : isComparison ? comparisonInsightJsonSchema : employeeInsightJsonSchema;
+  const isSuccessionIdp = context.analysisType === "SUCCESSION_IDP";
+  const responseSchema = isCareerPath
+    ? careerPathInsightJsonSchema
+    : isComparison
+      ? comparisonInsightJsonSchema
+      : isSuccessionIdp
+        ? successionIdpJsonSchema
+        : employeeInsightJsonSchema;
   const body: Record<string, unknown> = {
     model,
     instructions: [
@@ -1519,6 +1539,8 @@ async function callOpenAi(context: SanitizedContext): Promise<AiOutput> {
         ? process.env.OPENAI_CURRENT_GAP_REASONING_EFFORT ?? "medium"
         : process.env.OPENAI_REASONING_EFFORT ?? "low",
     };
+  } else {
+    body.temperature = 0;
   }
   const response = await fetchAiProvider("https://api.openai.com/v1/responses", {
     method: "POST",
@@ -1591,11 +1613,14 @@ async function callGemini(context: SanitizedContext): Promise<AiOutput> {
 
   const isComparison = Boolean(context.candidates?.length);
   const isCareerPath = context.analysisType === "CAREER_PATH";
+  const isSuccessionIdp = context.analysisType === "SUCCESSION_IDP";
   const rawSchema = isCareerPath
     ? careerPathInsightJsonSchema
     : isComparison
       ? comparisonInsightJsonSchema
-      : employeeInsightJsonSchema;
+      : isSuccessionIdp
+        ? successionIdpJsonSchema
+        : employeeInsightJsonSchema;
   const responseSchema = toGeminiSchema(rawSchema);
 
   const apiKey = (process.env.GEMINI_API_KEY ?? "").trim();
@@ -1612,6 +1637,8 @@ async function callGemini(context: SanitizedContext): Promise<AiOutput> {
         parts: [{ text: JSON.stringify(context) }],
       }],
       generationConfig: {
+        temperature: 0,
+        topK: 1,
         responseMimeType: "application/json",
         responseSchema,
         maxOutputTokens: outputTokenBudget(context),
@@ -1721,7 +1748,9 @@ function buildMockInsight(context: SanitizedContext, fallback: boolean): AiOutpu
   }
 
   const gaps = context.deterministic.skillGaps ?? [];
+  const baseReadinessScore = clamp(Math.round(context.deterministic.readinessScore ?? (gaps.length ? 68 : 60)));
   return employeeInsightSchema.parse({
+    ...(context.analysisType === "SUCCESSION_IDP" ? { aiFitScore: baseReadinessScore } : {}),
     readinessCategory: readinessCategory(context.deterministic.readinessScore ?? 0, gaps),
     summary: fallback ? "AI provider tidak tersedia; mock insight dibuat dari analisis deterministik." : "Insight mock dibuat dari skill gap dan readiness score backend.",
     strengths: limitStringArray(context.employee?.strengths as string[] | string | undefined, 3, AI_NOTE_LIMIT),
@@ -2106,7 +2135,10 @@ function yearsBetween(date: string | null | undefined) {
   if (!date) return 0;
   const parsed = new Date(date);
   if (Number.isNaN(parsed.getTime())) return 0;
-  return Math.max(0, Number(((Date.now() - parsed.getTime()) / 31_557_600_000).toFixed(1)));
+  // Anchor to the 1st of the current UTC month so daily timestamps do not cause inputHash drift
+  const now = new Date();
+  const monthAnchorMs = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1);
+  return Math.max(0, Number(((monthAnchorMs - parsed.getTime()) / 31_557_600_000).toFixed(1)));
 }
 
 function yearsFromDuration(value: string | null | undefined) {

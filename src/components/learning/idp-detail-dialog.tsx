@@ -113,6 +113,7 @@ interface IdpDetailDialogProps {
   canEdit?: boolean;
   canApprove?: boolean;
   onActivityUpdated?: (updated: EditableLearningActivity) => void;
+  onActivityDeleted?: (employeePersonnelNumber: string, activityKey: string) => void;
   onOpenReviewModal?: (
     req: EmployeeTrainingRequest,
     decision: "APPROVED_BY_LEADER" | "REJECTED_BY_LEADER"
@@ -128,6 +129,7 @@ export function IdpDetailDialog({
   canEdit = false,
   canApprove = false,
   onActivityUpdated,
+  onActivityDeleted,
   onOpenReviewModal,
 }: IdpDetailDialogProps) {
   const router = useRouter();
@@ -637,6 +639,7 @@ export function IdpDetailDialog({
                                 activity={activity}
                                 mode="edit"
                                 onSaved={onActivityUpdated}
+                                onDeleted={onActivityDeleted}
                               />
                             )}
                           </div>
@@ -724,8 +727,7 @@ export function IdpDetailDialog({
                         </h4>
                         {!canApprove && (
                           <span className="inline-flex items-center gap-1 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] text-slate-600">
-                            <ShieldCheck className="h-3 w-3" /> Monitoring saja · approval oleh
-                            atasan langsung
+                            <ShieldCheck className="h-3 w-3" /> HR Monitoring Only · Approval by Leader
                           </span>
                         )}
                       </div>

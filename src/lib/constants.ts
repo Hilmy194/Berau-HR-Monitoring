@@ -141,6 +141,7 @@ export const NAV_ITEMS = {
     { label: "Competencies", href: "/organization-development/skills", icon: "BookOpenCheck" },
     { label: "Job Descriptions", href: "/organization-development/job-descriptions", icon: "FileText" },
     { label: "Matriks Sertifikasi", href: "/organization-development/certifications", icon: "Award" },
+    { label: "Employee Movement", href: "/organization-development/employee-movement", icon: "Route" },
   ],
   goalSetting: [
     { label: "Goal Setting Overview", href: "/organization-development/goal-setting", icon: "Target" },

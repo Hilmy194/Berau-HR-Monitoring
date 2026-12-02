@@ -103,6 +103,23 @@ function findColumnIndex(headers: string[], aliases: string[]): number {
   return -1;
 }
 
+function defaultPageByCategory(categoryNumber: number): number {
+  switch (categoryNumber) {
+    case 1:
+    case 2:
+      return 2;
+    case 3:
+    case 4:
+      return 3;
+    case 5:
+      return 4;
+    case 6:
+      return 9;
+    default:
+      return 2;
+  }
+}
+
 function parseSheetRows(sheet: WorkbookSheet): ParsedRequirementRow[] {
   const headerIdx = sheet.rows.findIndex(
     (row) =>
@@ -128,7 +145,7 @@ function parseSheetRows(sheet: WorkbookSheet): ParsedRequirementRow[] {
   const colHealth = findColumnIndex(headers, ["Riwayat Kesehatan", "Health Requirement"]);
   const colLocation = findColumnIndex(headers, ["Lokasi Penugasan", "Lokasi", "Location"]);
 
-  if (colCategory < 0 || colWorkPermit < 0 || colCatNum < 0 || colPage < 0) {
+  if (colCategory < 0 || colWorkPermit < 0 || colCatNum < 0) {
     throw new Error(`Kolom wajib tidak lengkap di sheet "${sheet.name}". Ditemukan header: ${headers.join(", ")}`);
   }
 
@@ -140,11 +157,14 @@ function parseSheetRows(sheet: WorkbookSheet): ParsedRequirementRow[] {
     if (!workPermitPosition && !category) continue;
 
     const categoryNumber = parseIntStrict(row[colCatNum]);
-    const pageNumber = parseIntStrict(row[colPage]);
-    if (!workPermitPosition || !category || categoryNumber === null || pageNumber === null) {
-      throw new Error(`Baris Excel #${i + 1} tidak valid: Work Permit / Kategori / Halaman / No Kategori wajib terisi.`);
+    if (!workPermitPosition || !category || categoryNumber === null) {
+      throw new Error(`Baris Excel #${i + 1} tidak valid: Work Permit / Kategori / No Kategori wajib terisi.`);
     }
 
+    const pageNumber =
+      colPage >= 0
+        ? parseIntStrict(row[colPage]) ?? defaultPageByCategory(categoryNumber)
+        : defaultPageByCategory(categoryNumber);
     const orderIndex = colOrder >= 0 ? parseIntStrict(row[colOrder]) ?? parsed.length + 1 : parsed.length + 1;
     const documentNumber = (colDoc >= 0 ? cleanText(row[colDoc]) : null) ?? "S-HCT-04.01";
 

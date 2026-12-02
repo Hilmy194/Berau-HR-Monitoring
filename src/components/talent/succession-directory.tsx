@@ -316,7 +316,7 @@ export function SuccessionDirectory({
       {/* 1. SUMMARY METRIC CARDS (Tetap di bagian atas)                            */}
       {/* ========================================================================= */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card className="border-border/60 shadow-xs bg-linear-to-br from-indigo-50/50 to-white">
+        <Card className="border-slate-200 bg-white shadow-xs">
           <CardContent className="p-5 flex items-center justify-between">
             <div>
               <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
@@ -333,7 +333,7 @@ export function SuccessionDirectory({
           </CardContent>
         </Card>
 
-        <Card className="border-border/60 shadow-xs bg-linear-to-br from-purple-50/50 to-white">
+        <Card className="border-slate-200 bg-white shadow-xs">
           <CardContent className="p-5 flex items-center justify-between">
             <div>
               <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
@@ -350,7 +350,7 @@ export function SuccessionDirectory({
           </CardContent>
         </Card>
 
-        <Card className="border-border/60 shadow-xs bg-linear-to-br from-emerald-50/50 to-white">
+        <Card className="border-slate-200 bg-white shadow-xs">
           <CardContent className="p-5 flex items-center justify-between">
             <div>
               <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
@@ -367,7 +367,7 @@ export function SuccessionDirectory({
           </CardContent>
         </Card>
 
-        <Card className="border-border/60 shadow-xs bg-linear-to-br from-amber-50/50 to-white">
+        <Card className="border-slate-200 bg-white shadow-xs">
           <CardContent className="p-5 flex items-center justify-between">
             <div>
               <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">

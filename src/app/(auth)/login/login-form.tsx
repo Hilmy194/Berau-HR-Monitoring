@@ -3,17 +3,10 @@
 import { useState } from "react";
 import { signIn } from "next-auth/react";
 import { useSearchParams } from "next/navigation";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { Loader2 } from "lucide-react";
+import { AlertCircle, Loader2, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { loginSchema, type LoginInput } from "@/lib/validations";
-
-const INVALID_CREDENTIALS = "Akun tidak ditemukan atau kata sandi salah.";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 function getSafeCallbackUrl(callbackUrl: string | null | undefined) {
   if (!callbackUrl) return null;
@@ -33,68 +26,105 @@ function getSafeCallbackUrl(callbackUrl: string | null | undefined) {
   }
 }
 
+function getLoginErrorMessage(errorCode: string | null | undefined): string | null {
+  if (!errorCode) return null;
+
+  switch (errorCode) {
+    case "AccountNotRegistered":
+      return "Email Google Anda belum terdaftar di Manajemen Pengguna. Silakan hubungi Admin HR untuk didaftarkan.";
+    case "DomainNotAllowed":
+      return "Akun tidak terdaftar";
+    case "AccessDenied":
+      return "Akses ditolak. Pastikan email Google Anda terverifikasi dan terdaftar di Manajemen Pengguna.";
+    case "OAuthSignin":
+    case "OAuthCallback":
+    case "OAuthCreateAccount":
+    case "Callback":
+      return "Gagal terhubung ke Google SSO. Pastikan konfigurasi OAuth aktif lalu coba kembali.";
+    default:
+      return "Gagal masuk menggunakan Google SSO. Silakan coba kembali.";
+  }
+}
+
+function GoogleIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" aria-hidden="true">
+      <path
+        fill="#4285F4"
+        d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
+      />
+      <path
+        fill="#EA4335"
+        d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
+      />
+    </svg>
+  );
+}
+
 export function LoginForm() {
   const searchParams = useSearchParams();
   const callbackUrl = searchParams?.get("callbackUrl");
+  const errorMessage = getLoginErrorMessage(searchParams?.get("error"));
   const [loading, setLoading] = useState(false);
 
-  const { register, handleSubmit, formState: { errors } } = useForm<LoginInput>({
-    resolver: zodResolver(loginSchema),
-    defaultValues: { email: "", password: "" },
-  });
-
-  const onSubmit = async (data: LoginInput) => {
+  const handleGoogleSignIn = async () => {
     setLoading(true);
     try {
-      const res = await signIn("credentials", {
-        email: data.email,
-        password: data.password,
-        redirect: false,
-      });
-      if (res?.error) {
-        toast.error(res.error === "CredentialsSignin" ? INVALID_CREDENTIALS : res.error);
-        return;
-      }
-      toast.success("Selamat datang kembali!");
-      window.location.replace(getSafeCallbackUrl(callbackUrl) || "/");
+      const targetUrl = getSafeCallbackUrl(callbackUrl) || "/";
+      await signIn("google", { callbackUrl: targetUrl });
     } catch {
-      toast.error("Terjadi kendala saat login. Silakan coba beberapa saat lagi.");
-    } finally {
+      toast.error("Terjadi kendala saat menghubungkan ke Google SSO.");
       setLoading(false);
     }
   };
 
   return (
     <Card className="overflow-hidden border-border/60 shadow-lg shadow-slate-200/60">
-      <CardHeader className="space-y-5 pb-5">
+      <CardHeader className="space-y-4 pb-5">
         <div className="space-y-1.5">
           <CardTitle className="text-2xl">Masuk ke Harmoni</CardTitle>
-          <CardDescription>Masukkan email dan kata sandi untuk melanjutkan.</CardDescription>
+          <CardDescription>
+            Gunakan akun Google perusahaan yang sudah terdaftar di Manajemen Pengguna.
+          </CardDescription>
         </div>
       </CardHeader>
-      <CardContent className="border-t bg-muted/20 pt-6">
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="email">Email</Label>
-            <Input
-              id="email"
-              type="email"
-              placeholder="nama@beraucoal.co.id"
-              autoComplete="email"
-              {...register("email")}
-            />
-            {errors.email && <p className="text-xs text-destructive">{errors.email.message}</p>}
+      <CardContent className="space-y-4 border-t bg-muted/20 pt-6">
+        {errorMessage && (
+          <div
+            role="alert"
+            className="flex items-start gap-2.5 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive"
+          >
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+            <p className="leading-relaxed">{errorMessage}</p>
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="password">Kata Sandi</Label>
-            <Input id="password" type="password" placeholder="********" autoComplete="current-password" {...register("password")} />
-            {errors.password && <p className="text-xs text-destructive">{errors.password.message}</p>}
-          </div>
-          <Button type="submit" className="w-full" disabled={loading}>
-            {loading && <Loader2 className="h-4 w-4 animate-spin" />}
-            {loading ? "Sedang masuk..." : "Masuk"}
-          </Button>
-        </form>
+        )}
+
+        <Button
+          type="button"
+          variant="outline"
+          className="h-11 w-full gap-2.5 border-slate-300 bg-white text-sm font-semibold text-slate-800 shadow-xs hover:bg-slate-50"
+          onClick={handleGoogleSignIn}
+          disabled={loading}
+        >
+          {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <GoogleIcon />}
+          {loading ? "Menghubungkan ke Google..." : "Masuk dengan Google"}
+        </Button>
+
+        <div className="flex items-start gap-2 rounded-lg border border-border/60 bg-background/70 p-3 text-[11px] text-muted-foreground">
+          <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
+          <p className="leading-relaxed">
+            Akses dan peran Anda mengikuti pengaturan email pada menu{" "}
+            <span className="font-medium text-foreground">Manajemen Pengguna</span>.
+          </p>
+        </div>
       </CardContent>
     </Card>
   );

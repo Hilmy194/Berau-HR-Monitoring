@@ -1,99 +1,125 @@
 import type { NextAuthOptions } from "next-auth";
-import CredentialsProvider from "next-auth/providers/credentials";
-import bcrypt from "bcryptjs";
+import GoogleProvider from "next-auth/providers/google";
 import { prisma } from "@/lib/prisma";
-import { isAllowedLoginEmail, INVALID_EMAIL_DOMAIN_ERROR } from "@/lib/auth-domains";
+import { isAllowedLoginEmail } from "@/lib/auth-domains";
+
+interface RegisteredUserRow {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+  allowedRoutes: unknown;
+}
+
+function parseAllowedRoutes(raw: unknown): string[] | null {
+  if (!raw) return null;
+  if (Array.isArray(raw)) return raw;
+  if (typeof raw === "string") {
+    try {
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : null;
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+function resolveEffectiveRole(email: string, name: string, baseRole: string): string {
+  const normalizedEmail = email.toLowerCase();
+  const normalizedName = name.toLowerCase();
+  // Kenali otomatis posisi supervisor / GM atasan dalam SO
+  if (
+    normalizedEmail.includes("febriwiadi") ||
+    normalizedEmail.includes("supervisor") ||
+    normalizedName.includes("febriwiadi") ||
+    normalizedName.includes("arya dhamar")
+  ) {
+    return "MANAGER";
+  }
+  return baseRole;
+}
+
+async function findRegisteredUserByEmail(email: string) {
+  const normalizedEmail = email.toLowerCase().trim();
+  const users = await prisma.$queryRaw<RegisteredUserRow[]>`
+    SELECT id, name, email, role, "allowedRoutes"
+    FROM "User"
+    WHERE LOWER(email) = ${normalizedEmail}
+    LIMIT 1
+  `;
+
+  const user = users[0];
+  if (!user) return null;
+
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    role: resolveEffectiveRole(user.email, user.name, user.role),
+    allowedRoutes: parseAllowedRoutes(user.allowedRoutes),
+  };
+}
 
 export const authOptions: NextAuthOptions = {
   session: { strategy: "jwt" },
   pages: {
     signIn: "/login",
     signOut: "/signout",
+    error: "/login",
   },
   providers: [
-    CredentialsProvider({
-      name: "credentials",
-      credentials: {
-        email: { label: "Email", type: "email" },
-        password: { label: "Password", type: "password" },
-      },
-      async authorize(credentials) {
-        if (!credentials?.email || !credentials?.password) {
-          throw new Error("Email and password are required");
-        }
-
-        const normalizedEmail = credentials.email.toLowerCase().trim();
-
-        if (!isAllowedLoginEmail(normalizedEmail)) {
-          throw new Error(INVALID_EMAIL_DOMAIN_ERROR);
-        }
-
-        // Safe query to avoid DLL lock issues on Windows
-        const users = await prisma.$queryRaw<
-          Array<{
-            id: string;
-            name: string;
-            email: string;
-            password: string;
-            role: string;
-            allowedRoutes: any;
-          }>
-        >`
-          SELECT id, name, email, password, role, "allowedRoutes"
-          FROM "User"
-          WHERE LOWER(email) = ${normalizedEmail}
-          LIMIT 1
-        `;
-
-        const user = users[0];
-
-        if (!user) {
-          throw new Error("Akun tidak ditemukan");
-        }
-
-        const isValid = await bcrypt.compare(credentials.password, user.password);
-        if (!isValid) {
-          throw new Error("Kata sandi salah");
-        }
-
-        let parsedRoutes: string[] | null = null;
-        if (user.allowedRoutes) {
-          parsedRoutes = Array.isArray(user.allowedRoutes)
-            ? user.allowedRoutes
-            : typeof user.allowedRoutes === "string"
-            ? JSON.parse(user.allowedRoutes)
-            : null;
-        }
-
-        let role = user.role;
-        // Kenali otomatis posisi supervisor / GM atasan dalam SO
-        if (
-          normalizedEmail.includes("febriwiadi") ||
-          normalizedEmail.includes("supervisor") ||
-          user.name.toLowerCase().includes("febriwiadi") ||
-          user.name.toLowerCase().includes("arya dhamar")
-        ) {
-          role = "MANAGER";
-        }
-
-        return {
-          id: user.id,
-          name: user.name,
-          email: user.email,
-          role,
-          allowedRoutes: parsedRoutes,
-        };
+    GoogleProvider({
+      clientId: process.env.GOOGLE_CLIENT_ID ?? "",
+      clientSecret: process.env.GOOGLE_CLIENT_SECRET ?? "",
+      authorization: {
+        params: {
+          prompt: "select_account",
+        },
       },
     }),
   ],
   callbacks: {
-    async jwt({ token, user }) {
-      if (user) {
-        token.id = user.id;
-        token.role = (user as { role: string }).role;
-        token.email = (user as { email: string }).email;
-        token.name = (user as { name: string }).name;
-        token.allowedRoutes = (user as { allowedRoutes?: string[] | null }).allowedRoutes ?? null;
+    async signIn({ account, profile, user }) {
+      const rawEmail = user?.email ?? (profile as { email?: string } | undefined)?.email;
+      const email = rawEmail?.toLowerCase().trim();
+
+      if (!email) {
+        return "/login?error=AccountNotRegistered";
+      }
+
+      if (account?.provider === "google") {
+        const emailVerified = (profile as { email_verified?: boolean } | undefined)?.email_verified;
+        if (emailVerified === false) {
+          return "/login?error=AccessDenied";
+        }
+      }
+
+      if (!isAllowedLoginEmail(email)) {
+        return "/login?error=DomainNotAllowed";
+      }
+
+      // Mode Ketat (Whitelist): hanya izinkan email yang sudah terdaftar di Manajemen Pengguna ("User")
+      const registeredUser = await findRegisteredUserByEmail(email);
+      if (!registeredUser) {
+        return "/login?error=AccountNotRegistered";
+      }
+
+      return true;
+    },
+    async jwt({ token, user, account }) {
+      if (account || user) {
+        const email = (user?.email ?? token.email)?.toLowerCase().trim();
+        if (email) {
+          const registeredUser = await findRegisteredUserByEmail(email);
+          if (registeredUser) {
+            token.id = registeredUser.id;
+            token.role = registeredUser.role;
+            token.email = registeredUser.email;
+            token.name = registeredUser.name;
+            token.allowedRoutes = registeredUser.allowedRoutes;
+          }
+        }
       }
       if (
         (token.email as string)?.toLowerCase().includes("febriwiadi") ||

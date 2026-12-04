@@ -6,6 +6,7 @@ const [script, ...args] = process.argv.slice(2);
 const allowedScripts = new Set([
   "scripts/sync_bigquery_raw.py",
   "scripts/sync_hsect_raw.py",
+  "scripts/sync_employee_photos.py",
 ]);
 
 if (!allowedScripts.has(script)) {

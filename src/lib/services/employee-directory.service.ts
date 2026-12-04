@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { ensureBqCellPhoneColumn } from "@/lib/services/bq-employee.service";
+import { getSyncedEmployeePhotoNiks, resolveEmployeePhotoUrl } from "@/lib/employee-photos";
 
 type DirectoryRow = {
   personnel_number: string;
@@ -15,6 +16,7 @@ type DirectoryRow = {
   personnel_area: string | null;
   employee_group: string | null;
   phone: string | null;
+  photo_url: string | null;
   join_date: Date | null;
   date_of_birth: Date | null;
   last_promotion_date: Date | null;
@@ -82,13 +84,16 @@ export async function listEmployeeDirectory() {
       COALESCE(talent_completion.strength_completed, false) AS strength_completed,
       COALESCE(talent_completion.weakness_completed, false) AS weakness_completed,
       COALESCE(talent_completion.comment_completed, false) AS comment_completed,
-      pr.phone
+      pr.phone,
+      pr."photoUrl" AS photo_url
     FROM employee
     LEFT JOIN promotion USING (personnel_number)
     LEFT JOIN talent_completion USING (personnel_number)
     LEFT JOIN "Profile" pr ON pr."nik" = employee.personnel_number OR pr."id" = employee.personnel_number
     ORDER BY employee.employee_name NULLS LAST, employee.personnel_number
   `);
+
+  const syncedPhotoNiks = getSyncedEmployeePhotoNiks();
 
   return rows.map((row) => {
     const retirement55Date = row.date_of_birth
@@ -105,7 +110,7 @@ export async function listEmployeeDirectory() {
       employeeId: row.personnel_number,
       name: clean(row.employee_name) ?? row.personnel_number,
       email: clean(row.office_email) ?? "",
-      photoUrl: null,
+      photoUrl: resolveEmployeePhotoUrl(row.personnel_number, row.photo_url, syncedPhotoNiks),
       nik: row.personnel_number,
       position: clean(row.position_name) ?? "",
       currentPosition: clean(row.position_name) ?? "",

@@ -27,6 +27,7 @@ __pycache__/
 # Integration secrets and generated BigQuery exports
 *.service-account.json
 *service-account*.json
+*inject-photo-profile*.json
 /runtime/
 /scripts/bq-hr-sync.env
 

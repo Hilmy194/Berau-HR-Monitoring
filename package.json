@@ -34,6 +34,7 @@
     "db:sync:bigquery:raw": "node scripts/run-python.cjs scripts/sync_bigquery_raw.py",
     "db:sync:career-options": "ts-node --project tsconfig.scripts.json prisma/sync-career-options.ts",
     "db:sync:hsect:api": "node scripts/run-python.cjs scripts/sync_hsect_raw.py",
+    "db:sync:photos": "node scripts/run-python.cjs scripts/sync_employee_photos.py",
     "db:optimize:hr": "ts-node --project tsconfig.scripts.json scripts/optimize_hr_database.ts",
     "db:test": "ts-node --project tsconfig.scripts.json prisma/database-tests.ts",
     "postinstall": "prisma generate"

@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { getSyncedEmployeePhotoNiks, resolveEmployeePhotoUrl } from "@/lib/employee-photos";
 import type { TalentDevelopmentCandidate, TalentTrack } from "./talent-development.service";
 
 type RawEmployee = {
@@ -406,13 +407,14 @@ export async function listBigQueryEmployees(personnelNumber?: string): Promise<T
 
     const rawPhone = cleanValue(row.cell_phone);
     const phone = rawPhone && rawPhone !== "0" ? rawPhone : null;
+    const syncedPhotoNiks = getSyncedEmployeePhotoNiks();
 
     return {
       id: row.personnel_number,
       name: text(row.employee_name, row.personnel_number),
       email: row.office_email ?? "",
       phone,
-      photoUrl: null,
+      photoUrl: resolveEmployeePhotoUrl(row.personnel_number, null, syncedPhotoNiks),
       nik: row.personnel_number,
       gender: cleanValue(row.gender) ?? profileOverride?.gender ?? null,
       department: row.department,

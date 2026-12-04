@@ -243,8 +243,8 @@ async function loadRealPositionAndEmployeeSources() {
         certification,
         training,
         project_involvement,
-        strength_360,
-        weakness_360,
+        "360_strength" AS strength_360,
+        "360_weakness" AS weakness_360,
         technical_competencies,
         soft_competencies
       FROM bq_raw.p_talent_profile

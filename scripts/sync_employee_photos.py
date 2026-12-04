@@ -152,6 +152,42 @@ def download_file_bytes(drive: Any, file_id: str) -> bytes:
     return buffer.getvalue()
 
 
+def fetch_employee_nik_map() -> dict[str, str]:
+    """Return mapping of normalized NIK (and lstrip('0')) -> canonical personnel_number from PostgreSQL."""
+    db_url = os.environ.get("DATABASE_URL")
+    if not db_url or not psycopg:
+        return {}
+
+    nik_map: dict[str, str] = {}
+    queries = [
+        """
+        SELECT DISTINCT btrim(personnel_number) AS nik
+        FROM bq_raw.p_emps
+        WHERE personnel_number IS NOT NULL
+          AND btrim(personnel_number) <> ''
+          AND data_period = (SELECT MAX(data_period) FROM bq_raw.p_emps)
+        """,
+        'SELECT DISTINCT btrim("nik") AS nik FROM "Profile" WHERE "nik" IS NOT NULL AND btrim("nik") <> \'\'',
+        "SELECT DISTINCT btrim(personnel_number) AS nik FROM hr_employee_profiles WHERE personnel_number IS NOT NULL AND btrim(personnel_number) <> ''",
+    ]
+    with psycopg.connect(clean_pg_uri(db_url)) as conn:
+        for sql in queries:
+            try:
+                with conn.cursor() as cur:
+                    cur.execute(sql)
+                    for (nik,) in cur.fetchall():
+                        if not nik:
+                            continue
+                        clean_nik = str(nik).strip()
+                        nik_map.setdefault(clean_nik, clean_nik)
+                        stripped = clean_nik.lstrip("0")
+                        if stripped:
+                            nik_map.setdefault(stripped, clean_nik)
+            except Exception:
+                conn.rollback()
+    return nik_map
+
+
 def update_profile_photo_urls(synced_niks: list[str]) -> int:
     db_url = os.environ.get("DATABASE_URL")
     if not db_url or not psycopg or not synced_niks:
@@ -179,6 +215,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Incremental Google Drive employee photo sync")
     parser.add_argument("--folder-id", default=None, help="Google Drive folder ID")
     parser.add_argument("--force", action="store_true", help="Re-download and re-compress all photos")
+    parser.add_argument("--all", action="store_true", help="Download all Drive photos even if NIK is not in employee DB")
     parser.add_argument("--limit", type=int, default=0, help="Max number of photos to download in this run (0 = all)")
     parser.add_argument("--max-size", type=int, default=400, help="Max width/height in px (default: 400)")
     args = parser.parse_args()
@@ -201,6 +238,11 @@ def main() -> None:
         except json.JSONDecodeError:
             state = {}
 
+    employee_nik_map: dict[str, str] = {}
+    if not args.all:
+        employee_nik_map = fetch_employee_nik_map()
+        print(f"Loaded {len(set(employee_nik_map.values()))} employee NIKs from PostgreSQL.")
+
     drive = build_drive_client(project_root)
     print(f"Listing images from Google Drive folder: {folder_id}")
     files = list_drive_images(drive, folder_id)
@@ -208,60 +250,83 @@ def main() -> None:
 
     downloaded = 0
     skipped_unchanged = 0
+    skipped_not_in_db = 0
     skipped_no_nik = 0
     failed = 0
     synced_niks: list[str] = []
 
-    for item in files:
-        if args.limit and downloaded >= args.limit:
-            break
-        file_id = item["id"]
-        name = item.get("name", "")
-        match = NIK_FROM_FILENAME.search(name)
-        if not match:
-            skipped_no_nik += 1
-            continue
+    try:
+        for item in files:
+            if args.limit and downloaded >= args.limit:
+                break
+            file_id = item["id"]
+            name = item.get("name", "")
+            match = NIK_FROM_FILENAME.search(name)
+            if not match:
+                skipped_no_nik += 1
+                continue
 
-        nik = match.group(1).strip()
-        target_path = photo_dir / f"{nik}.jpg"
-        prev = state.get(file_id)
-        modified_time = item.get("modifiedTime", "")
-        md5 = item.get("md5Checksum", "")
+            raw_nik = match.group(1).strip()
+            if employee_nik_map:
+                matched_nik = employee_nik_map.get(raw_nik) or employee_nik_map.get(raw_nik.lstrip("0"))
+                if not matched_nik:
+                    skipped_not_in_db += 1
+                    continue
+                nik = matched_nik
+            else:
+                nik = raw_nik
+            target_path = photo_dir / f"{nik}.jpg"
+            prev = state.get(file_id)
+            modified_time = item.get("modifiedTime", "")
+            md5 = item.get("md5Checksum", "")
 
-        if (
-            not args.force
-            and prev
-            and target_path.is_file()
-            and prev.get("modifiedTime") == modified_time
-            and prev.get("md5Checksum") == md5
-        ):
-            skipped_unchanged += 1
-            continue
+            if (
+                not args.force
+                and target_path.is_file()
+                and target_path.stat().st_size > 0
+                and (
+                    prev is None
+                    or (prev.get("modifiedTime") == modified_time and prev.get("md5Checksum") == md5)
+                )
+            ):
+                if prev is None:
+                    state[file_id] = {
+                        "nik": nik,
+                        "name": name,
+                        "modifiedTime": modified_time,
+                        "md5Checksum": md5,
+                    }
+                    synced_niks.append(nik)
+                skipped_unchanged += 1
+                continue
 
-        try:
-            raw_bytes = download_file_bytes(drive, file_id)
-            compressed = compress_image_bytes(raw_bytes, max_size=args.max_size)
-            target_path.write_bytes(compressed)
-            state[file_id] = {
-                "nik": nik,
-                "name": name,
-                "modifiedTime": modified_time,
-                "md5Checksum": md5,
-            }
-            synced_niks.append(nik)
-            downloaded += 1
-            if downloaded % 25 == 0:
-                print(f"  Synced {downloaded} photos...")
-        except Exception as exc:  # noqa: BLE001
-            failed += 1
-            print(f"  [WARN] Failed {name} ({file_id}): {exc}", file=sys.stderr)
+            try:
+                raw_bytes = download_file_bytes(drive, file_id)
+                compressed = compress_image_bytes(raw_bytes, max_size=args.max_size)
+                target_path.write_bytes(compressed)
+                state[file_id] = {
+                    "nik": nik,
+                    "name": name,
+                    "modifiedTime": modified_time,
+                    "md5Checksum": md5,
+                }
+                synced_niks.append(nik)
+                downloaded += 1
+                if downloaded % 25 == 0:
+                    state_file.write_text(json.dumps(state, indent=2), encoding="utf-8")
+                    print(f"  Synced {downloaded} photos (checkpoint saved)...")
+            except Exception as exc:  # noqa: BLE001
+                failed += 1
+                print(f"  [WARN] Failed {name} ({file_id}): {exc}", file=sys.stderr)
+    finally:
+        state_file.write_text(json.dumps(state, indent=2), encoding="utf-8")
 
-    state_file.write_text(json.dumps(state, indent=2), encoding="utf-8")
     db_updated = update_profile_photo_urls(synced_niks)
 
     print(
         f"Done! downloaded={downloaded}, unchanged={skipped_unchanged}, "
-        f"no_nik_pattern={skipped_no_nik}, failed={failed}, db_profiles_updated={db_updated}"
+        f"skipped_not_in_db={skipped_not_in_db}, no_nik_pattern={skipped_no_nik}, "
+        f"failed={failed}, db_profiles_updated={db_updated}"
     )
 
 

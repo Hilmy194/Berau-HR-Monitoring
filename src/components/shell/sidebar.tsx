@@ -2,8 +2,8 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { Loader2, Lock } from "lucide-react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { ChevronDown, Loader2, Lock } from "lucide-react";
 import type { MouseEvent } from "react";
 import { toast } from "sonner";
 import { icons } from "./icons";
@@ -14,6 +14,7 @@ export interface NavItem {
   label: string;
   href: string;
   icon: string;
+  children?: readonly { label: string; href: string }[];
 }
 
 export function Sidebar({
@@ -36,7 +37,10 @@ export function Sidebar({
   onNavigate?: (href: string, event: MouseEvent<HTMLAnchorElement>) => void;
 }) {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const currentPath = pathname ?? "";
+  const currentTab = searchParams?.get("tab");
+  const currentFullUrl = currentTab ? `${currentPath}?tab=${currentTab}` : currentPath;
 
   return (
     <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 bg-[hsl(222.2,47.4%,11.2%)] text-white">
@@ -82,22 +86,63 @@ export function Sidebar({
             );
           }
 
+          const hasChildren = Boolean(item.children && item.children.length > 0);
           return (
-            <Link
-              key={item.href}
-              href={item.href}
-              onClick={(event: MouseEvent<HTMLAnchorElement>) => onNavigate?.(item.href, event)}
-              aria-busy={pending}
-              className={cn(
-                "flex min-h-10 items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
-                active ? "bg-primary text-white" : "text-white/70 hover:bg-white/10 hover:text-white",
-                pending && !active && "bg-white/10 text-white"
+            <div key={item.href} className="space-y-1">
+              <Link
+                href={item.href}
+                onClick={(event: MouseEvent<HTMLAnchorElement>) => onNavigate?.(item.href, event)}
+                aria-busy={pending}
+                className={cn(
+                  "flex min-h-10 items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
+                  active ? "bg-primary text-white" : "text-white/70 hover:bg-white/10 hover:text-white",
+                  pending && !active && "bg-white/10 text-white"
+                )}
+              >
+                <Icon className="h-4.5 w-4.5 shrink-0" />
+                <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                {pending && <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />}
+                {!pending && hasChildren && (
+                  <ChevronDown
+                    className={cn(
+                      "h-3.5 w-3.5 shrink-0 transition-transform duration-300 ease-out",
+                      active ? "rotate-180 text-white" : "text-white/50"
+                    )}
+                  />
+                )}
+              </Link>
+              {hasChildren && (
+                <div
+                  className={cn(
+                    "grid transition-all duration-300 ease-out",
+                    active ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0 pointer-events-none"
+                  )}
+                >
+                  <div className="overflow-hidden">
+                    <div className="ml-4 space-y-0.5 border-l border-white/15 pl-3 py-1">
+                      {item.children!.map((child) => {
+                        const childActive = currentFullUrl === child.href;
+                        return (
+                          <Link
+                            key={child.href}
+                            href={child.href}
+                            onClick={(event: MouseEvent<HTMLAnchorElement>) => onNavigate?.(child.href, event)}
+                            className={cn(
+                              "flex items-center rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors duration-150",
+                              childActive
+                                ? "bg-white/15 text-white font-semibold"
+                                : "text-white/65 hover:bg-white/10 hover:text-white"
+                            )}
+                          >
+                            <span className="truncate">{child.label}</span>
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
               )}
-            >
-              <Icon className="h-4.5 w-4.5 shrink-0" />
-              <span className="min-w-0 flex-1 truncate">{item.label}</span>
-              {pending && <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />}
-            </Link>
+            </div>
           );
         })}
       </nav>

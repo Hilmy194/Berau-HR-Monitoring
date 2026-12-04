@@ -13,7 +13,6 @@ interface PageProps {
   searchParams: Promise<{
     category?: string;
     search?: string;
-    pageDoc?: string;
   }>;
 }
 
@@ -21,14 +20,10 @@ export default async function CertificationsMatrixPage({ searchParams }: PagePro
   const params = await searchParams;
   const selectedCategory = params.category || "all";
   const search = params.search?.trim() || "";
-  const pageDoc = params.pageDoc || "all";
 
   const where: any = {};
   if (selectedCategory !== "all") {
     where.categoryNumber = parseInt(selectedCategory, 10);
-  }
-  if (pageDoc !== "all") {
-    where.pageNumber = parseInt(pageDoc, 10);
   }
   if (search) {
     where.OR = [
@@ -129,6 +124,7 @@ export default async function CertificationsMatrixPage({ searchParams }: PagePro
           </div>
 
           <select
+            key={selectedCategory}
             name="category"
             defaultValue={selectedCategory}
             className="h-10 rounded-md border bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
@@ -141,24 +137,11 @@ export default async function CertificationsMatrixPage({ searchParams }: PagePro
             ))}
           </select>
 
-          <select
-            name="pageDoc"
-            defaultValue={pageDoc}
-            className="h-10 rounded-md border bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
-          >
-            <option value="all">Semua Halaman (Hal 2 - 10)</option>
-            {[2, 3, 4, 5, 6, 7, 8, 9, 10].map((p) => (
-              <option key={p} value={String(p)}>
-                Halaman {p}
-              </option>
-            ))}
-          </select>
-
           <Button type="submit" className="bg-emerald-600 hover:bg-emerald-700 text-white">
             <Filter className="h-4 w-4 mr-1.5" /> Filter
           </Button>
 
-          {(search || selectedCategory !== "all" || pageDoc !== "all") && (
+          {(search || selectedCategory !== "all") && (
             <Button asChild variant="outline">
               <Link href="/organization-development/certifications">Reset</Link>
             </Button>
@@ -172,7 +155,7 @@ export default async function CertificationsMatrixPage({ searchParams }: PagePro
             return (
               <Link
                 key={c.num}
-                href={`/organization-development/certifications?category=${c.num}${search ? `&search=${encodeURIComponent(search)}` : ""}${pageDoc !== "all" ? `&pageDoc=${pageDoc}` : ""}`}
+                href={`/organization-development/certifications?category=${c.num}${search ? `&search=${encodeURIComponent(search)}` : ""}`}
                 className={`px-3 py-1.5 rounded-lg border transition font-medium ${
                   isActive
                     ? "bg-emerald-600 text-white border-emerald-600 shadow-sm"

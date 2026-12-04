@@ -121,7 +121,17 @@ export const NAV_ITEMS = {
     { label: "Demografi & Karyawan", href: "/dashboard-monitoring", icon: "Users" },
     { label: "Onboarding", href: "/dashboard-monitoring/onboarding", icon: "BriefcaseBusiness" },
     { label: "Organization Development", href: "/dashboard-monitoring/organization-development", icon: "Network" },
-    { label: "Talent Management", href: "/dashboard-monitoring/talent", icon: "UsersRound" },
+    {
+      label: "Talent Management",
+      href: "/dashboard-monitoring/talent",
+      icon: "UsersRound",
+      children: [
+        { label: "Talent Overview & 12-Box", href: "/dashboard-monitoring/talent" },
+        { label: "Pipeline Promosi", href: "/dashboard-monitoring/talent?tab=promotion" },
+        { label: "Sertifikasi Wajib & Dict", href: "/dashboard-monitoring/talent?tab=certifications" },
+        { label: "HSE-CT (MCU, SID, SIMPER)", href: "/dashboard-monitoring/talent?tab=hsect" },
+      ],
+    },
     { label: "Learning & Development", href: "/dashboard-monitoring/learning", icon: "GraduationCap" },
     { label: "Retirement", href: "/dashboard-monitoring/retire", icon: "Hourglass" },
   ],
@@ -165,6 +175,7 @@ export const NAV_ITEMS = {
   learning: [
     { label: "Learning Overview", href: "/learning", icon: "GraduationCap" },
     { label: "IDP Progress Monitoring", href: "/learning/idp", icon: "BookOpenCheck" },
+    { label: "Kalender & Katalog Training", href: "/learning/training-calendar", icon: "Calendar" },
     { label: "Coaching Governance", href: "/learning/coaching-governance", icon: "ClipboardList" },
   ],
   retire: [

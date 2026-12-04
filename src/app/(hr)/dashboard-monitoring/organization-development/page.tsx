@@ -5,6 +5,8 @@ import { isRoutePermitted } from "@/lib/menu-catalogue";
 import { ModuleHero } from "@/components/admin/hr-module-ui";
 import { Card, CardContent } from "@/components/ui/card";
 import { getOdDashboardMetrics } from "@/lib/services/dashboard-analytics.service";
+import { getPositionHierarchyPyramidData } from "@/lib/services/position-pyramid.service";
+import { PositionHierarchyPyramid } from "@/components/admin/position-hierarchy-pyramid";
 import { OdCharts } from "./od-charts";
 
 export const metadata = {
@@ -17,7 +19,10 @@ export default async function DashboardMonitoringOdPage() {
     redirect("/admin");
   }
 
-  const data = await getOdDashboardMetrics();
+  const [data, pyramidData] = await Promise.all([
+    getOdDashboardMetrics(),
+    getPositionHierarchyPyramidData(),
+  ]);
 
   return (
     <div className="space-y-6">
@@ -85,6 +90,14 @@ export default async function DashboardMonitoringOdPage() {
         competencyLevels={data.competencyLevels}
         directoratePositions={data.directoratePositions}
         jobDescriptionCoverage={data.jobDescriptionCoverage}
+      />
+
+      {/* Piramida Hirarki Posisi */}
+      <PositionHierarchyPyramid
+        records={pyramidData.records}
+        businessUnits={pyramidData.businessUnits}
+        directorates={pyramidData.directorates}
+        tiers={pyramidData.tiers}
       />
     </div>
   );

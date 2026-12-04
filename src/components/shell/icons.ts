@@ -32,6 +32,7 @@ import {
   UserPlus,
   LayoutGrid,
   Compass,
+  Calendar,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
@@ -69,4 +70,5 @@ export const icons: Record<string, LucideIcon> = {
   UserPlus,
   LayoutGrid,
   Compass,
+  Calendar,
 };

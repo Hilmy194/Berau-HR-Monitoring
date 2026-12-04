@@ -88,14 +88,15 @@ export function EmployeeDirectory({
       .filter((item) => (businessUnit === ALL || item.businessUnit === businessUnit) && (directorate === ALL || item.directorate === directorate) && (division === ALL || item.division === division))
       .map((item) => item.department)
       .filter(Boolean) as string[])).sort(),
-    [businessUnit, department, directorate, division, employees]
+    [businessUnit, directorate, division, employees]
   );
   const scoped = useMemo(() => {
     const keyword = query.trim().toLocaleLowerCase("id-ID");
     return employees.filter((employee) => {
       const succInfo = getSuccessionDisplayInfo(employee.name, successionTargets, employee.position);
       const targetNames = succInfo.asSuccessor.map((a) => a.targetIncumbentName).join(" ");
-      const matchesQuery = !keyword || [employee.name, employee.email, employee.directorate, employee.division, employee.department, employee.position, employee.businessUnit, targetNames]
+      const retireKeyword = employee.isRetireSoon ? "retire soon pensiun" : "";
+      const matchesQuery = !keyword || [employee.name, employee.email, employee.directorate, employee.division, employee.department, employee.position, employee.businessUnit, targetNames, retireKeyword]
         .some((value) => value?.toLocaleLowerCase("id-ID").includes(keyword));
       const isTalent = isTalentRetention({ nik: employee.nik, name: employee.name });
       const isSucc = isSuccessorCandidate(employee.name, successionTargets);
@@ -111,6 +112,8 @@ export function EmployeeDirectory({
           ? isSucc
           : talentFilter === "critical_position"
           ? isCriticalGm
+          : talentFilter === "retire_soon"
+          ? Boolean(employee.isRetireSoon)
           : !isTalent);
       return matchesQuery
         && (businessUnit === ALL || employee.businessUnit === businessUnit)
@@ -119,7 +122,7 @@ export function EmployeeDirectory({
         && (department === ALL || employee.department === department)
         && matchesTalent;
     });
-  }, [businessUnit, department, directorate, division, employees, isSuperAdmin, query, talentFilter]);
+  }, [businessUnit, department, directorate, division, employees, isSuperAdmin, query, successionTargets, talentFilter]);
   const filtered = useMemo(() => scoped.filter((employee) => {
     const reviewComplete = isReviewComplete(employee);
     const allComplete = employee.aspirationCompleted && reviewComplete;
@@ -273,6 +276,7 @@ export function EmployeeDirectory({
                   <SelectItem value="talent">Khusus Talent</SelectItem>
                   <SelectItem value="succession">Khusus Succession</SelectItem>
                   <SelectItem value="critical_position">Khusus Critical Position</SelectItem>
+                  <SelectItem value="retire_soon">Khusus Retire Soon</SelectItem>
                   <SelectItem value="non_talent">Bukan Talent</SelectItem>
                 </SelectContent>
               </Select>
@@ -398,7 +402,19 @@ function EmployeeRow({
                 🔴 Critical Position
               </Badge>
             )}
-            {!isTalent && !isSucc && !succInfo.isIncumbent && !isCriticalGm && (
+            {employee.isRetireSoon && (
+              <Badge
+                title={
+                  employee.retirement55Date
+                    ? `Usia mendekati 55 tahun (estimasi pensiun: ${formatDate(employee.retirement55Date)})`
+                    : "Usia 55 tahun kurang 6 bulan atau lebih"
+                }
+                className="shrink-0 rounded-full border-orange-300 bg-orange-100 text-[9px] font-semibold text-orange-900 hover:bg-orange-100 px-1.5 py-0"
+              >
+                ⏳ Retire Soon
+              </Badge>
+            )}
+            {!isTalent && !isSucc && !succInfo.isIncumbent && !isCriticalGm && !employee.isRetireSoon && (
               <Badge variant="outline" className="hidden shrink-0 rounded-full border-slate-200 bg-slate-50 px-1.5 py-0 text-[9px] font-medium text-slate-500 sm:inline-flex">
                 {employee.employmentStatus || "Karyawan"}
               </Badge>

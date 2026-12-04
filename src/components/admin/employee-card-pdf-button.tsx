@@ -16,6 +16,7 @@ export interface EmployeeCardPdfData {
   businessUnit: string;
   department: string;
   joinDate: string;
+  lastPromotionDate: string;
   supervisorName: string;
   workLocation: string;
   currentRole: string;
@@ -501,6 +502,7 @@ export function EmployeeCardPdfButton({ data }: { data: EmployeeCardPdfData }) {
         { label: "Business Unit", value: data.businessUnit },
         { label: "Department", value: data.department },
         { label: "Join Date", value: data.joinDate },
+        { label: "Last Promotion", value: data.lastPromotionDate },
         { label: "Supervisor", value: data.supervisorName },
         { label: "Work Location", value: data.workLocation },
         { label: "Phone / Cellphone", value: data.phone },

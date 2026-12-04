@@ -61,42 +61,24 @@ function matchesCertEvidence(requiredName: string, evidenceList: string[]): stri
   return undefined;
 }
 
-/**
- * Mengecek pemenuhan sertifikasi wajib karyawan berdasarkan tabel `position_certification_requirements`
- * dibandingkan dengan riwayat sertifikasi & training karyawan yang tercatat.
- */
-export async function checkEmployeeMandatoryCertifications(params: {
-  employeeName: string;
-  employeeCode: string;
+export interface CertificationRequirementInput {
+  categoryNumber: number;
+  workPermitPosition: string;
+  license: string | null;
+  internalCertificates: string | null;
+  externalCertificates: string | null;
+}
+
+export function evaluateMandatoryCertifications(params: {
   position: string;
   jobLevel: string;
-  rawCertifications: string[];
-}): Promise<EmployeeMandatoryCertResult> {
-  const [requirements, approvedRequests] = await Promise.all([
-    prisma.positionCertificationRequirement.findMany({
-      orderBy: { orderIndex: "asc" },
-    }),
-    prisma.employeeTrainingRequest.findMany({
-      where: {
-        status: "APPROVED_BY_LEADER",
-        OR: [
-          { employeePersonnelNumber: params.employeeCode },
-          { employeeName: { equals: params.employeeName, mode: "insensitive" } },
-        ],
-      },
-      select: { trainingTitle: true, skill: true },
-    }),
-  ]);
-
-  const evidenceList = [
-    ...params.rawCertifications,
-    ...approvedRequests.map((r) => `${r.trainingTitle} (${r.skill})`),
-  ].filter(Boolean);
-
+  evidenceList: string[];
+  requirements: CertificationRequirementInput[];
+}): EmployeeMandatoryCertResult {
   const posLower = (params.position || "").toLowerCase();
   const foremanUp = isForemanUp(params.position, params.jobLevel);
 
-  const applicableRows = requirements.filter((req) => {
+  const applicableRows = params.requirements.filter((req) => {
     // 1. Wajib untuk semua karyawan
     if (req.categoryNumber === 1) return true;
 
@@ -147,7 +129,7 @@ export async function checkEmployeeMandatoryCertifications(params: {
       if (seenCerts.has(key)) continue;
       seenCerts.add(key);
 
-      const matchedEvidence = matchesCertEvidence(c.name, evidenceList);
+      const matchedEvidence = matchesCertEvidence(c.name, params.evidenceList);
       items.push({
         name: c.name,
         type: c.type,
@@ -169,4 +151,44 @@ export async function checkEmployeeMandatoryCertifications(params: {
     applicableRoles,
     items,
   };
+}
+
+/**
+ * Mengecek pemenuhan sertifikasi wajib karyawan berdasarkan tabel `position_certification_requirements`
+ * dibandingkan dengan riwayat sertifikasi & training karyawan yang tercatat.
+ */
+export async function checkEmployeeMandatoryCertifications(params: {
+  employeeName: string;
+  employeeCode: string;
+  position: string;
+  jobLevel: string;
+  rawCertifications: string[];
+}): Promise<EmployeeMandatoryCertResult> {
+  const [requirements, approvedRequests] = await Promise.all([
+    prisma.positionCertificationRequirement.findMany({
+      orderBy: { orderIndex: "asc" },
+    }),
+    prisma.employeeTrainingRequest.findMany({
+      where: {
+        status: "APPROVED_BY_LEADER",
+        OR: [
+          { employeePersonnelNumber: params.employeeCode },
+          { employeeName: { equals: params.employeeName, mode: "insensitive" } },
+        ],
+      },
+      select: { trainingTitle: true, skill: true },
+    }),
+  ]);
+
+  const evidenceList = [
+    ...params.rawCertifications,
+    ...approvedRequests.map((r) => `${r.trainingTitle} (${r.skill})`),
+  ].filter(Boolean);
+
+  return evaluateMandatoryCertifications({
+    position: params.position,
+    jobLevel: params.jobLevel,
+    evidenceList,
+    requirements,
+  });
 }

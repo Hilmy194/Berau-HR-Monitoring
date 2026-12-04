@@ -16,6 +16,7 @@ type DirectoryRow = {
   employee_group: string | null;
   phone: string | null;
   join_date: Date | null;
+  date_of_birth: Date | null;
   last_promotion_date: Date | null;
   aspiration_completed: boolean;
   strength_completed: boolean;
@@ -53,6 +54,7 @@ export async function listEmployeeDirectory() {
           (array_agg(join_date ORDER BY data_period DESC NULLS LAST) FILTER (WHERE join_date IS NOT NULL))[1],
           (array_agg(hiring_date ORDER BY data_period DESC NULLS LAST) FILTER (WHERE hiring_date IS NOT NULL))[1]
         ) AS join_date,
+        (array_agg(date_of_birth ORDER BY data_period DESC NULLS LAST) FILTER (WHERE date_of_birth IS NOT NULL))[1] AS date_of_birth,
         bool_or(upper(btrim(critical_position::text)) = 'YES') AS is_critical_position
       FROM bq_raw.p_emps
       WHERE personnel_number IS NOT NULL AND btrim(personnel_number) <> ''
@@ -88,31 +90,56 @@ export async function listEmployeeDirectory() {
     ORDER BY employee.employee_name NULLS LAST, employee.personnel_number
   `);
 
-  return rows.map((row) => ({
-    id: row.personnel_number,
-    profileId: row.personnel_number,
-    employeeId: row.personnel_number,
-    name: clean(row.employee_name) ?? row.personnel_number,
-    email: clean(row.office_email) ?? "",
-    photoUrl: null,
-    nik: row.personnel_number,
-    position: clean(row.position_name) ?? "",
-    currentPosition: clean(row.position_name) ?? "",
-    businessUnit: clean(row.business_unit) ?? clean(row.company) ?? "BERAU COAL",
-    directorate: clean(row.direktorat) ?? "",
-    division: clean(row.divisi) ?? "",
-    department: clean(row.department) ?? "",
-    phone: clean(row.cell_phone) ?? clean(row.phone) ?? "-",
-    joinDate: row.join_date?.toISOString() ?? null,
-    lastPromotionDate: row.last_promotion_date?.toISOString() ?? null,
-    employmentStatus: clean(row.employee_group) ?? "",
-    workLocation: clean(row.personnel_area) ?? "",
-    aspirationCompleted: row.aspiration_completed,
-    strengthCompleted: row.strength_completed,
-    weaknessCompleted: row.weakness_completed,
-    commentCompleted: row.comment_completed,
-    isCriticalPosition: Boolean(row.is_critical_position),
-  }));
+  return rows.map((row) => {
+    const retirement55Date = row.date_of_birth
+      ? new Date(
+          row.date_of_birth.getFullYear() + 55,
+          row.date_of_birth.getMonth(),
+          row.date_of_birth.getDate()
+        )
+      : null;
+
+    return {
+      id: row.personnel_number,
+      profileId: row.personnel_number,
+      employeeId: row.personnel_number,
+      name: clean(row.employee_name) ?? row.personnel_number,
+      email: clean(row.office_email) ?? "",
+      photoUrl: null,
+      nik: row.personnel_number,
+      position: clean(row.position_name) ?? "",
+      currentPosition: clean(row.position_name) ?? "",
+      businessUnit: clean(row.business_unit) ?? clean(row.company) ?? "BERAU COAL",
+      directorate: clean(row.direktorat) ?? "",
+      division: clean(row.divisi) ?? "",
+      department: clean(row.department) ?? "",
+      phone: clean(row.cell_phone) ?? clean(row.phone) ?? "-",
+      joinDate: row.join_date?.toISOString() ?? null,
+      lastPromotionDate: row.last_promotion_date?.toISOString() ?? null,
+      employmentStatus: clean(row.employee_group) ?? "",
+      workLocation: clean(row.personnel_area) ?? "",
+      aspirationCompleted: row.aspiration_completed,
+      strengthCompleted: row.strength_completed,
+      weaknessCompleted: row.weakness_completed,
+      commentCompleted: row.comment_completed,
+      isCriticalPosition: Boolean(row.is_critical_position),
+      retirement55Date: retirement55Date?.toISOString() ?? null,
+      isRetireSoon: computeIsRetireSoon(row.date_of_birth),
+    };
+  });
+}
+
+function computeIsRetireSoon(birthDate: Date | null): boolean {
+  if (!birthDate || Number.isNaN(birthDate.getTime())) return false;
+  // 55 tahun kurang 6 bulan = 54 tahun 6 bulan sejak tanggal lahir
+  const threshold = new Date(
+    birthDate.getFullYear() + 55,
+    birthDate.getMonth() - 6,
+    birthDate.getDate()
+  );
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return today >= threshold;
 }
 
 function clean(value: string | null) {

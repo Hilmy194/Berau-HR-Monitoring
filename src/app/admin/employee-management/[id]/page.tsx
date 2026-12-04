@@ -109,6 +109,7 @@ export default async function EmployeeTalentPage({ params }: { params: Promise<{
   }
 
   const currentPositionDuration = talent.currentPositionDuration;
+  const lastPromotionLabel = talent.lastPromotionDate ? formatDate(talent.lastPromotionDate) : "Belum diisi";
   const education = talent.education;
   const allCertifications = certificationListFor(talent);
   const certificationItems = filterItemsLast3Years(allCertifications, currentYear);
@@ -139,6 +140,7 @@ export default async function EmployeeTalentPage({ params }: { params: Promise<{
     businessUnit: talent.businessUnit ?? "BERAU COAL",
     department: profile.department ?? "Belum diisi",
     joinDate: formatDate(profile.joinDate),
+    lastPromotionDate: lastPromotionLabel,
     supervisorName: profile.supervisorName ?? "Belum diisi",
     workLocation: talent.workLocation ?? "Belum diisi",
     currentRole: show(talent.currentRole, "Belum diisi"),
@@ -272,6 +274,7 @@ export default async function EmployeeTalentPage({ params }: { params: Promise<{
                   <DataRow icon={Building2} label="Business Unit" value={talent.businessUnit ?? "BERAU COAL"} />
                   <DataRow icon={Building2} label="Department" value={profile.department ?? "Belum diisi"} />
                   <DataRow icon={CalendarDays} label="Join Date" value={formatDate(profile.joinDate)} />
+                  <DataRow icon={CalendarDays} label="Last Promotion" value={lastPromotionLabel} />
                   <DataRow icon={UserRound} label="Supervisor" value={profile.supervisorName ?? "Belum diisi"} />
                   <DataRow icon={MapPin} label="Work Location" value={talent.workLocation ?? "Belum diisi"} />
                   <DataRow icon={Phone} label="Phone" value={profile.phone ?? "Belum diisi"} />

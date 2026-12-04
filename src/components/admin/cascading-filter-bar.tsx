@@ -109,12 +109,12 @@ export function CascadingFilterBar({
   return (
     <form className="rounded-xl border bg-white px-3 py-2.5 shadow-xs">
       {Object.entries(hiddenFields).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap xl:flex-nowrap items-center gap-1.5">
         <input
           name="q"
           defaultValue={q}
           placeholder={qPlaceholder}
-          className="h-8 min-w-[190px] flex-[1.4] rounded-md border bg-background px-2.5 text-xs"
+          className="h-8 min-w-[140px] flex-[1.3] rounded-md border bg-background px-2.5 text-xs"
         />
         <select
           name="directorate"
@@ -124,7 +124,7 @@ export function CascadingFilterBar({
             setDivision("");
             setDepartment("");
           }}
-          className="h-8 min-w-[125px] flex-1 max-w-[175px] rounded-md border bg-background px-2 text-xs"
+          className="h-8 min-w-[100px] flex-1 rounded-md border bg-background px-2 text-xs"
         >
           <option value="">Semua direktorat</option>
           {directorates.map((item) => <option key={item} value={item}>{item}</option>)}
@@ -136,7 +136,7 @@ export function CascadingFilterBar({
             setDivision(event.target.value);
             setDepartment("");
           }}
-          className="h-8 min-w-[120px] flex-1 max-w-[170px] rounded-md border bg-background px-2 text-xs"
+          className="h-8 min-w-[95px] flex-1 rounded-md border bg-background px-2 text-xs"
         >
           <option value="">Semua divisi</option>
           {divisions.map((item) => <option key={item} value={item}>{item}</option>)}
@@ -145,7 +145,7 @@ export function CascadingFilterBar({
           name="department"
           value={department}
           onChange={(event) => setDepartment(event.target.value)}
-          className="h-8 min-w-[130px] flex-1 max-w-[175px] rounded-md border bg-background px-2 text-xs"
+          className="h-8 min-w-[105px] flex-1 rounded-md border bg-background px-2 text-xs"
         >
           <option value="">Semua departemen</option>
           {departments.map((item) => <option key={item} value={item}>{item}</option>)}
@@ -155,7 +155,7 @@ export function CascadingFilterBar({
           <select
             name="dpYear"
             defaultValue={selectedDpYear ?? ""}
-            className="h-8 min-w-[115px] max-w-[145px] rounded-md border bg-background px-2 text-xs"
+            className="h-8 w-[125px] shrink-0 rounded-md border bg-background px-2 text-xs"
           >
             <option value="">Semua tahun DP</option>
             {dpYears.map((item) => (
@@ -170,7 +170,7 @@ export function CascadingFilterBar({
           <select
             name="joinYear"
             defaultValue={selectedJoinYear ?? ""}
-            className="h-8 min-w-[120px] max-w-[150px] rounded-md border bg-background px-2 text-xs"
+            className="h-8 w-[128px] shrink-0 rounded-md border bg-background px-2 text-xs"
           >
             <option value="">Semua tahun join</option>
             {joinYears.map((item) => (
@@ -185,7 +185,7 @@ export function CascadingFilterBar({
           <select
             name="talent"
             defaultValue={selectedTalent ?? ""}
-            className="h-8 min-w-[120px] max-w-[155px] rounded-md border bg-background px-2 text-xs font-medium text-slate-900"
+            className="h-8 w-[135px] shrink-0 rounded-md border bg-background px-2 text-xs font-medium text-slate-900"
           >
             <option value="">Semua status talent</option>
             <option value="talent">Talent</option>

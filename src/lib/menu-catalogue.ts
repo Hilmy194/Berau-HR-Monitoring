@@ -92,6 +92,7 @@ export const MENU_CATALOGUE: WorkspaceMenuItem[] = [
     submenus: [
       { id: "learning:overview", label: "Learning Overview", href: "/learning", icon: "GraduationCap" },
       { id: "learning:idp", label: "IDP Progress Monitoring", href: "/learning/idp", icon: "BookOpenCheck" },
+      { id: "learning:training-calendar", label: "Kalender & Katalog Training", href: "/learning/training-calendar", icon: "Calendar" },
       { id: "learning:coaching-governance", label: "Coaching Governance", href: "/learning/coaching-governance", icon: "ClipboardList" },
     ],
   },

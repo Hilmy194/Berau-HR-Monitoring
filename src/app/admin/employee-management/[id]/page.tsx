@@ -37,6 +37,7 @@ import {
   type OdTalentMatchRow,
 } from "@/lib/services/od-talent-matching.service";
 import { checkEmployeeMandatoryCertifications } from "@/lib/services/certification-compliance.service";
+import { getJobDescriptionForPosition } from "@/lib/services/organization-development.service";
 import {
   EmployeeCardPdfButton,
   type EmployeeCardPdfData,
@@ -54,11 +55,14 @@ export default async function EmployeeTalentPage({ params }: { params: Promise<{
 
   if (!profile) notFound();
 
-  const odSkillGap = await getEmployeeOdSkillGap({
-    employeeCode: id,
-    employeeName: profile.user?.name,
-    positionName: profile.position,
-  });
+  const [odSkillGap, positionJobDesc] = await Promise.all([
+    getEmployeeOdSkillGap({
+      employeeCode: id,
+      employeeName: profile.user?.name,
+      positionName: profile.position,
+    }),
+    getJobDescriptionForPosition(profile.position),
+  ]);
 
   const currentYear = new Date().getFullYear();
   const talent = toTalentTrack(profile.talentData);
@@ -301,6 +305,53 @@ export default async function EmployeeTalentPage({ params }: { params: Promise<{
                   <SourceField label="Fast Track" value={fastTrackProgram(talent, currentYear)} />
                   <SourceField className="sm:col-span-2 lg:col-span-4" label="BU Visibility Scale" value={show(talent.buVisibility)} />
                 </div>
+              </Panel>
+
+              {/* 1B. Job Description sesuai Posisi */}
+              <Panel
+                title="Job Description"
+                source="OD Matrix"
+                period={positionJobDesc?.positionName ?? profile.position ?? "Posisi Saat Ini"}
+              >
+                {positionJobDesc ? (
+                  <div className="space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/80 px-3.5 py-2.5">
+                      <div>
+                        <p className="text-xs font-bold text-slate-900">{positionJobDesc.positionName}</p>
+                        <p className="text-[11px] text-slate-500">
+                          {positionJobDesc.directorate} · {positionJobDesc.division} · {positionJobDesc.department}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[10.5px] font-semibold text-emerald-800">
+                          {positionJobDesc.positionLevel}
+                        </span>
+                        <Link
+                          href={`/organization-development/job-descriptions?search=${encodeURIComponent(positionJobDesc.positionName)}`}
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
+                        >
+                          <FileText className="h-3 w-3" />
+                          Lihat di OD
+                        </Link>
+                      </div>
+                    </div>
+                    <div className="rounded-xl border border-slate-200 bg-white p-3.5 text-xs leading-relaxed text-slate-700 whitespace-pre-line">
+                      {positionJobDesc.jobDescription}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-slate-200 bg-slate-50/50 p-3.5 text-xs text-slate-500">
+                    <span>
+                      Job description untuk posisi <strong className="text-slate-700">{profile.position ?? "-"}</strong> belum terpetakan di OD Job Descriptions.
+                    </span>
+                    <Link
+                      href="/organization-development/job-descriptions"
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
+                    >
+                      Buka OD Job Descriptions
+                    </Link>
+                  </div>
+                )}
               </Panel>
 
               {/* 2. Competency Scale */}

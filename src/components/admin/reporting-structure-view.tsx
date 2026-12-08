@@ -40,6 +40,7 @@ export function ReportingStructureView({
 }) {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedDirectorate, setSelectedDirectorate] = useState<string>("ALL");
+  const [selectedBu, setSelectedBu] = useState<string>("ALL");
   const [zoomLevel, setZoomLevel] = useState<number>(100);
   const [expandedNodes, setExpandedNodes] = useState<Record<string, boolean>>({});
   const [allExpanded, setAllExpanded] = useState<boolean | null>(null);
@@ -68,6 +69,19 @@ export function ReportingStructureView({
     return Array.from(new Set(data.directorates.map((d) => d.name))).sort();
   }, [data.directorates]);
 
+  // List of all unique Business Units (BU) collected from tree nodes
+  const buOptions = useMemo(() => {
+    const set = new Set<string>();
+    function collectBu(node: ReportingTreeNode) {
+      if (node.businessUnit && node.businessUnit.trim() !== "" && node.businessUnit !== "-") {
+        set.add(node.businessUnit.trim());
+      }
+      node.children.forEach(collectBu);
+    }
+    data.roots.forEach(collectBu);
+    return Array.from(set).sort();
+  }, [data.roots]);
+
   // Filter roots by selected Directorate and Search query
   const filteredRoots = useMemo(() => {
     let roots = data.roots;
@@ -92,6 +106,24 @@ export function ReportingStructureView({
           );
         }
       }
+    }
+
+    // Filter by BU if selected
+    if (selectedBu !== "ALL") {
+      function filterByBu(node: ReportingTreeNode): ReportingTreeNode | null {
+        const matchingChildren = node.children
+          .map(filterByBu)
+          .filter(Boolean) as ReportingTreeNode[];
+        const selfMatches = node.businessUnit === selectedBu;
+        if (selfMatches || matchingChildren.length > 0) {
+          return {
+            ...node,
+            children: matchingChildren,
+          };
+        }
+        return null;
+      }
+      roots = roots.map(filterByBu).filter(Boolean) as ReportingTreeNode[];
     }
 
     // Filter by search query if present
@@ -123,10 +155,10 @@ export function ReportingStructureView({
     }
 
     return roots;
-  }, [data.roots, selectedDirectorate, searchQuery]);
+  }, [data.roots, selectedDirectorate, selectedBu, searchQuery]);
 
   function handleExpandAll(expand: boolean) {
-    setAllExpanded(expand);
+    setAllExpanded(null);
     const next: Record<string, boolean> = {};
     if (expand) {
       function collect(node: ReportingTreeNode) {
@@ -200,6 +232,22 @@ export function ReportingStructureView({
                   {directorateOptions.map((dir) => (
                     <option key={dir} value={dir}>
                       {dir}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* BU Filter */}
+              <div className="flex items-center gap-1.5">
+                <select
+                  value={selectedBu}
+                  onChange={(e) => setSelectedBu(e.target.value)}
+                  className="h-8.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 shadow-2xs focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                >
+                  <option value="ALL">Semua BU ({buOptions.length})</option>
+                  {buOptions.map((bu) => (
+                    <option key={bu} value={bu}>
+                      {bu}
                     </option>
                   ))}
                 </select>
@@ -680,8 +728,8 @@ function TopDownOrgNode({
   const isSearchActive = Boolean(searchQuery && searchQuery.trim().length > 0);
   const tier = getPositionTierCategory(node.positionName, node.jobLevel, depth);
 
-  // Default: Root, Directors (depth 1, misal Pak Satyo), dan Division Heads (depth 2, misal Pak Dani) ter-expand otomatis
-  const isDefaultOpen = depth <= 2 || isSearchActive;
+  // Default: tertutup per layer agar setiap klik hanya membuka 1 level di bawahnya (kecuali saat search aktif)
+  const isDefaultOpen = isSearchActive;
   const isExpanded =
     allExpanded !== null && allExpanded !== undefined
       ? allExpanded

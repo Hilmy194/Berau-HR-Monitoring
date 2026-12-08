@@ -35,6 +35,7 @@ export type DemographicsEmployeeRow = {
   department: string;
   division: string;
   directorate: string;
+  businessUnit: string;
   employmentStatus: string;
   joinDate: string;
   yearsOfService: number;
@@ -94,7 +95,7 @@ export async function getDemographicsDashboard(): Promise<DemographicsSummary> {
     );
 
     let status = emp.employmentStatus?.trim() || "Permanent";
-    if (/tetap|permanent/i.test(status)) status = "Permanent";
+    if (/tetap|permanent|pwtt/i.test(status)) status = "Permanent";
     else if (/kontrak|pkwt|contract/i.test(status)) status = "Contract";
     else if (/probation|percobaan/i.test(status)) status = "Probation";
 
@@ -111,6 +112,7 @@ export async function getDemographicsDashboard(): Promise<DemographicsSummary> {
       department: emp.department || "-",
       division: emp.division || "-",
       directorate: emp.directorate || "OTHER",
+      businessUnit: emp.businessUnit || "BERAU COAL",
       employmentStatus: status,
       joinDate: emp.joinDate || "-",
       yearsOfService,

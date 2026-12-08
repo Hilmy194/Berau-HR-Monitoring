@@ -1,6 +1,7 @@
 import "server-only";
 
 import { prisma } from "@/lib/prisma";
+import { applyConfirmedSoUpdateOverrides } from "./bc-org-override";
 
 export type ReportingTreeNode = {
   id: string;
@@ -13,6 +14,7 @@ export type ReportingTreeNode = {
   departmentName: string;
   divisionName: string;
   directorateName: string;
+  businessUnit?: string | null;
   reportsToId: string | null;
   externalSupervisor: string | null;
   directReportsCount: number;
@@ -95,6 +97,8 @@ type RawBqEmployee = {
   directorate: string | null;
   division: string | null;
   department: string | null;
+  business_unit: string | null;
+  company: string | null;
   ps_level: string | null;
   layer: string | null;
   latest_period: bigint | number | null;
@@ -123,6 +127,8 @@ async function getBigQueryReportingStructure(): Promise<ReportingStructureData |
         (array_agg(direktorat ORDER BY data_period DESC NULLS LAST) FILTER (WHERE NULLIF(btrim(direktorat), '') IS NOT NULL))[1] AS directorate,
         (array_agg(divisi ORDER BY data_period DESC NULLS LAST) FILTER (WHERE NULLIF(btrim(divisi), '') IS NOT NULL))[1] AS division,
         (array_agg(department ORDER BY data_period DESC NULLS LAST) FILTER (WHERE NULLIF(btrim(department), '') IS NOT NULL))[1] AS department,
+        (array_agg(business_unit ORDER BY data_period DESC NULLS LAST) FILTER (WHERE NULLIF(btrim(business_unit), '') IS NOT NULL))[1] AS business_unit,
+        (array_agg(company ORDER BY data_period DESC NULLS LAST) FILTER (WHERE NULLIF(btrim(company), '') IS NOT NULL))[1] AS company,
         (array_agg(ps_level ORDER BY data_period DESC NULLS LAST) FILTER (WHERE NULLIF(btrim(ps_level), '') IS NOT NULL))[1] AS ps_level,
         (array_agg(layer ORDER BY data_period DESC NULLS LAST) FILTER (WHERE NULLIF(btrim(layer), '') IS NOT NULL))[1] AS layer,
         MAX(data_period) AS latest_period
@@ -151,6 +157,7 @@ async function getBigQueryReportingStructure(): Promise<ReportingStructureData |
     departmentName: "President Directorate",
     divisionName: "Executive Office",
     directorateName: "BOARD OF DIRECTORS",
+    businessUnit: "PRESEDIR",
     reportsToId: null,
     externalSupervisor: null,
     directReportsCount: 0,
@@ -198,6 +205,10 @@ async function getBigQueryReportingStructure(): Promise<ReportingStructureData |
     const dirName = r.directorate && r.directorate.trim() !== "-" && r.directorate.trim() !== "" ? r.directorate.trim() : "GENERAL DIRECTORATE";
     const divName = r.division && r.division.trim() !== "-" && r.division.trim() !== "" ? r.division.trim() : "-";
     const deptName = r.department && r.department.trim() !== "-" && r.department.trim() !== "" ? r.department.trim() : "-";
+    const buName =
+      (r.business_unit && r.business_unit.trim() !== "-" && r.business_unit.trim() !== "" ? r.business_unit.trim() : null) ||
+      (r.company && r.company.trim() !== "-" && r.company.trim() !== "" ? r.company.trim() : null) ||
+      "BC";
 
     let rawSpvNik = r.supervisor_nik ? r.supervisor_nik.trim() : "";
     if (nikAliasMap.has(rawSpvNik)) {
@@ -220,6 +231,7 @@ async function getBigQueryReportingStructure(): Promise<ReportingStructureData |
       departmentName: deptName,
       divisionName: divName,
       directorateName: dirName,
+      businessUnit: buName,
       reportsToId: null,
       externalSupervisor: r.supervisor_name?.trim() || null,
       directReportsCount: 0,
@@ -369,6 +381,7 @@ async function getBigQueryReportingStructure(): Promise<ReportingStructureData |
       departmentName: deptName || "-",
       divisionName: divName || "-",
       directorateName: dirName || "GENERAL DIRECTORATE",
+      businessUnit: spvInfo.subordinates[0]?.business_unit?.trim() || "BC",
       reportsToId: null,
       externalSupervisor: "Fuganto Widjaja",
       directReportsCount: 0,
@@ -477,6 +490,10 @@ async function getBigQueryReportingStructure(): Promise<ReportingStructureData |
     // 5. Fallback aman ke President Director
     node.reportsToId = `bq-${FUGANTO_NIK}`;
   }
+
+  // Terapkan pembaruan SO UPDATE hanya untuk 5 unit yang sudah dikonfirmasi:
+  // 1. Mine Ops (All Dept), 2. Mine Planning Div, 3. Mine Planning Sub Div, 4. G&E Dept, 5. G&H Dept
+  applyConfirmedSoUpdateOverrides(nodeMap);
 
   // Deteksi dan cegah siklus (cycle)
   function isAncestor(ancestorNik: string, targetNik: string): boolean {

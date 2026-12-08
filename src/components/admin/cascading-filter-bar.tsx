@@ -17,6 +17,7 @@ type PositionOption = OrgOption & {
 
 export function CascadingFilterBar({
   q,
+  selectedBusinessUnit,
   selectedDirectorate,
   selectedDivision,
   selectedDepartment,
@@ -28,6 +29,7 @@ export function CascadingFilterBar({
   selectedTalent,
   qPlaceholder = "Search...",
   orgOptions,
+  businessUnits = [],
   employees = [],
   positions = [],
   positionOptions = [],
@@ -44,6 +46,7 @@ export function CascadingFilterBar({
   resetHref = "?",
 }: {
   q?: string;
+  selectedBusinessUnit?: string;
   selectedDirectorate?: string;
   selectedDivision?: string;
   selectedDepartment?: string;
@@ -55,6 +58,7 @@ export function CascadingFilterBar({
   selectedTalent?: string;
   qPlaceholder?: string;
   orgOptions: OrgOption[];
+  businessUnits?: string[];
   employees?: string[];
   positions?: string[];
   positionOptions?: PositionOption[];
@@ -70,9 +74,15 @@ export function CascadingFilterBar({
   hiddenFields?: Record<string, string>;
   resetHref?: string;
 }) {
+  const [businessUnit, setBusinessUnit] = useState(selectedBusinessUnit ?? "");
   const [directorate, setDirectorate] = useState(selectedDirectorate ?? "");
   const [division, setDivision] = useState(selectedDivision ?? "");
   const [department, setDepartment] = useState(selectedDepartment ?? "");
+
+  const buOptions = useMemo(() => {
+    const base = businessUnits.length ? businessUnits : ["BERAU COAL", "MUTIARA TANJUNG LESTARI"];
+    return Array.from(new Set(selectedBusinessUnit ? [...base, selectedBusinessUnit] : base)).sort();
+  }, [businessUnits, selectedBusinessUnit]);
 
   const directorates = useMemo(
     () => Array.from(new Set([...DIRECTORATES, ...orgOptions.map((item) => item.directorate)])).sort(),
@@ -116,6 +126,21 @@ export function CascadingFilterBar({
           placeholder={qPlaceholder}
           className="h-8 min-w-[140px] flex-[1.3] rounded-md border bg-background px-2.5 text-xs"
         />
+        {!hiddenFields.businessUnit && (
+          <select
+            name="businessUnit"
+            value={businessUnit}
+            onChange={(event) => setBusinessUnit(event.target.value)}
+            className="h-8 min-w-[100px] flex-1 rounded-md border bg-background px-2 text-xs"
+          >
+            <option value="">Semua BU</option>
+            {buOptions.map((item) => (
+              <option key={item} value={item}>
+                {item === "MUTIARA TANJUNG LESTARI" ? "MTL" : item}
+              </option>
+            ))}
+          </select>
+        )}
         <select
           name="directorate"
           value={directorate}

@@ -865,7 +865,7 @@ export async function listLearningRecommendations(filters: ModuleFilters = {}) {
   const employees = filterEmployees(await listEmployeeMaster(), filters);
   // Jika ada filter, tampilkan seluruh karyawan hasil filter.
   // Jika tanpa filter, ambil sampel representatif 50 karyawan aktif pertama dari database.
-  const hasFilter = Boolean(filters.employee || filters.department || filters.division || filters.directorate || filters.q);
+  const hasFilter = Boolean(filters.businessUnit || filters.bu || filters.employee || filters.department || filters.division || filters.directorate || filters.q);
   const activeEmployees = hasFilter ? employees : employees.slice(0, 50);
 
   return activeEmployees.map((employee, index) => {
@@ -1281,7 +1281,7 @@ export async function listCareerEvolution(filters: ModuleFilters = {}) {
 }
 
 export function hasActiveFilters(filters: ModuleFilters) {
-  return Boolean(filters.q || filters.employee || filters.position || filters.department || filters.division || filters.directorate);
+  return Boolean(filters.q || filters.businessUnit || filters.bu || filters.employee || filters.position || filters.department || filters.division || filters.directorate);
 }
 
 function skill(position: string, department: string, requiredSkills: string[], proficiencyLevel: PositionSkill["proficiencyLevel"], description: string): PositionSkill {

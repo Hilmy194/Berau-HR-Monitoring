@@ -16,6 +16,7 @@ interface DemographicsTableClientProps {
 
 export function DemographicsTableClient({ rows }: DemographicsTableClientProps) {
   const [searchTerm, setSearchTerm] = useState("");
+  const [selectedBu, setSelectedBu] = useState("ALL");
   const [selectedDirectorate, setSelectedDirectorate] = useState("ALL");
   const [selectedGender, setSelectedGender] = useState("ALL");
   const [selectedAgeGroup, setSelectedAgeGroup] = useState("ALL");
@@ -24,6 +25,10 @@ export function DemographicsTableClient({ rows }: DemographicsTableClientProps) 
   const pageSize = 12;
 
   // Extract unique filter options
+  const businessUnits = useMemo(() => {
+    return Array.from(new Set(rows.map((r) => r.businessUnit).filter(Boolean))).sort();
+  }, [rows]);
+
   const directorates = useMemo(() => {
     return Array.from(new Set(rows.map((r) => r.directorate).filter(Boolean))).sort();
   }, [rows]);
@@ -35,6 +40,7 @@ export function DemographicsTableClient({ rows }: DemographicsTableClientProps) 
   // Filter logic
   const filteredRows = useMemo(() => {
     return rows.filter((row) => {
+      if (selectedBu !== "ALL" && row.businessUnit !== selectedBu) return false;
       if (selectedDirectorate !== "ALL" && row.directorate !== selectedDirectorate) return false;
       if (selectedGender !== "ALL" && row.gender !== selectedGender) return false;
       if (selectedAgeGroup !== "ALL" && row.ageGroup !== selectedAgeGroup) return false;
@@ -51,7 +57,7 @@ export function DemographicsTableClient({ rows }: DemographicsTableClientProps) 
 
       return true;
     });
-  }, [rows, selectedDirectorate, selectedGender, selectedAgeGroup, selectedStatus, searchTerm]);
+  }, [rows, selectedBu, selectedDirectorate, selectedGender, selectedAgeGroup, selectedStatus, searchTerm]);
 
   // Pagination
   const totalPages = Math.max(1, Math.ceil(filteredRows.length / pageSize));
@@ -62,6 +68,7 @@ export function DemographicsTableClient({ rows }: DemographicsTableClientProps) 
 
   const handleResetFilters = () => {
     setSearchTerm("");
+    setSelectedBu("ALL");
     setSelectedDirectorate("ALL");
     setSelectedGender("ALL");
     setSelectedAgeGroup("ALL");
@@ -102,6 +109,25 @@ export function DemographicsTableClient({ rows }: DemographicsTableClientProps) 
               }}
               className="pl-8 text-xs h-9 bg-slate-50 border-slate-200"
             />
+          </div>
+
+          {/* BU filter */}
+          <div>
+            <select
+              value={selectedBu}
+              onChange={(e) => {
+                setSelectedBu(e.target.value);
+                setCurrentPage(1);
+              }}
+              className="h-9 w-full rounded-md border border-slate-200 bg-slate-50 px-2.5 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            >
+              <option value="ALL">Semua BU</option>
+              {businessUnits.map((bu) => (
+                <option key={bu} value={bu}>
+                  {bu}
+                </option>
+              ))}
+            </select>
           </div>
 
           {/* Directorate filter */}

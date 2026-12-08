@@ -430,7 +430,7 @@ export async function listBigQueryEmployees(personnelNumber?: string): Promise<T
       retirementNewNik,
       retirementNewBusinessUnit,
       yearsOfService: yearsOfService(joinDate),
-      track: { ...track, businessUnit: businessUnit ?? undefined, employmentStatus: cleanValue(row.employee_group) },
+      track: { ...track, businessUnit: businessUnit ?? undefined, employmentStatus: cleanValue(row.work_contract) ?? cleanValue(row.employee_group) },
       dataSignals: countSignals(track),
     };
   });

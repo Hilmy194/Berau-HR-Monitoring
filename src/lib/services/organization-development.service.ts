@@ -596,6 +596,58 @@ export async function listJobDescriptionRows(filters: OrganizationDevelopmentFil
   ).sort((a, b) => a.positionName.localeCompare(b.positionName)).slice(0, limit);
 }
 
+export async function getJobDescriptionForPosition(positionName?: string | null) {
+  const raw = clean(positionName);
+  if (!raw) return null;
+
+  const stripped = raw.replace(/\((?:act|acting|plt)\)/gi, "").replace(/\s+/g, " ").trim();
+
+  let matches = await prisma.organizationPosition.findMany({
+    where: {
+      positionName: { equals: stripped, mode: "insensitive" },
+      jobDescription: { not: null },
+    },
+    include: {
+      department: { include: { division: { include: { directorate: true } } } },
+      _count: { select: { competencyRequirements: true } },
+    },
+    take: 20,
+  });
+
+  if (matches.length === 0 && stripped.length >= 4) {
+    matches = await prisma.organizationPosition.findMany({
+      where: {
+        positionName: { contains: stripped, mode: "insensitive" },
+        jobDescription: { not: null },
+      },
+      include: {
+        department: { include: { division: { include: { directorate: true } } } },
+        _count: { select: { competencyRequirements: true } },
+      },
+      take: 20,
+    });
+  }
+
+  if (matches.length === 0) return null;
+
+  const sorted = [...matches].sort((a, b) => jobDescriptionSourceScore(b) - jobDescriptionSourceScore(a));
+  const canonical = sorted[0];
+  const jobDescription = bestText(...sorted.map((item) => item.jobDescription));
+  if (!jobDescription) return null;
+
+  const psLevel = sorted.map((item) => clean(item.jobLevel)).find((item) => /ps\s*level\s*\d+/i.test(item));
+
+  return {
+    positionName: canonical.positionName,
+    positionLevel: normalizePositionLevel(canonical.positionName, psLevel ?? canonical.jobLevel),
+    directorate: normalizeDirectorateName(canonical.department.division.directorate.name),
+    division: resolveHierarchyJobFamily(canonical.department.division.name, canonical.positionName),
+    department: canonical.department.name,
+    jobDescription,
+    competencyCount: Math.max(...sorted.map((item) => item._count.competencyRequirements)),
+  };
+}
+
 function jobDescriptionSourceScore(position: {
   jobDescription: string | null;
   sourceSheet: string | null;

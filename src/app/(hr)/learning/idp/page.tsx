@@ -463,7 +463,9 @@ export default async function LearningIdpPage({
       {/* FILTER PENCARIAN & ORGANISASI */}
       <CascadingFilterBar
         q={filters.q}
+        selectedBusinessUnit={filters.businessUnit ?? filters.bu}
         selectedDirectorate={filters.directorate}
+        businessUnits={(options as { businessUnits?: string[] }).businessUnits}
         selectedDivision={filters.division}
         selectedDepartment={filters.department}
         selectedEmployee={filters.employee}

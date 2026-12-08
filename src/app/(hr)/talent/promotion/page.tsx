@@ -131,7 +131,9 @@ export default async function PromotionPage({ searchParams }: { searchParams: Pr
       )}
       <CascadingFilterBar
         q={filters.q}
+        selectedBusinessUnit={filters.businessUnit ?? filters.bu}
         selectedDirectorate={filters.directorate}
+        businessUnits={(options as { businessUnits?: string[] }).businessUnits}
         selectedDivision={filters.division}
         selectedDepartment={filters.department}
         selectedStatus={filters.status}

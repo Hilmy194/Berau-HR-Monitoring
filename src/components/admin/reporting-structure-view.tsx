@@ -200,12 +200,13 @@ export function ReportingStructureView({
 
       {/* Main Org Chart Workspace Card */}
       <Card className="border-slate-200 shadow-sm overflow-hidden bg-white">
-        <CardHeader className="border-b bg-slate-50/90 p-4 sm:p-5">
+        <CardHeader className="border-b bg-slate-50/90 p-4 sm:p-5 space-y-3.5">
+          {/* Row 1: Title + Primary Canvas Actions */}
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <CardTitle className="flex items-center gap-2 text-base font-bold text-slate-900 sm:text-lg">
-                  <Network className="h-5 w-5 text-emerald-600" />
+                  <Network className="h-5 w-5 shrink-0 text-emerald-600" />
                   Bagan Struktur Organisasi (Top-Down Tree)
                 </CardTitle>
                 {data.source === "BIGQUERY" && (
@@ -219,53 +220,9 @@ export function ReportingStructureView({
               </p>
             </div>
 
-            {/* Filter & Canvas Controls */}
-            <div className="flex flex-wrap items-center gap-2">
-              {/* Directorate Filter */}
-              <div className="flex items-center gap-1.5">
-                <select
-                  value={selectedDirectorate}
-                  onChange={(e) => setSelectedDirectorate(e.target.value)}
-                  className="h-8.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 shadow-2xs focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                >
-                  <option value="ALL">Semua Direktorat (Seluruh Perusahaan)</option>
-                  {directorateOptions.map((dir) => (
-                    <option key={dir} value={dir}>
-                      {dir}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {/* BU Filter */}
-              <div className="flex items-center gap-1.5">
-                <select
-                  value={selectedBu}
-                  onChange={(e) => setSelectedBu(e.target.value)}
-                  className="h-8.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 shadow-2xs focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                >
-                  <option value="ALL">Semua BU ({buOptions.length})</option>
-                  {buOptions.map((bu) => (
-                    <option key={bu} value={bu}>
-                      {bu}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Search Box */}
-              <div className="relative w-full sm:w-56">
-                <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-                <Input
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Cari nama, NIK, jabatan..."
-                  className="h-8.5 pl-8 text-xs bg-white"
-                />
-              </div>
-
-              {/* Zoom & Expand Controls */}
-              <div className="flex items-center gap-1 bg-slate-100 rounded-lg p-0.5 border border-slate-200">
+            {/* Zoom, Expand & Add Position Controls */}
+            <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 shrink-0">
+              <div className="flex items-center gap-0.5 bg-slate-100 rounded-lg p-0.5 border border-slate-200 shrink-0">
                 <Button
                   variant="ghost"
                   size="sm"
@@ -275,7 +232,7 @@ export function ReportingStructureView({
                 >
                   <ZoomOut className="h-3.5 w-3.5" />
                 </Button>
-                <span className="text-[11px] font-mono font-semibold text-slate-600 px-1 min-w-10 text-center">
+                <span className="text-[11px] font-mono font-semibold text-slate-600 px-1.5 min-w-10 text-center">
                   {zoomLevel}%
                 </span>
                 <Button
@@ -291,48 +248,83 @@ export function ReportingStructureView({
                   variant="ghost"
                   size="sm"
                   onClick={handleResetZoom}
-                  className="h-7 px-1.5 text-[10px] text-slate-600 hover:bg-white"
-                  title="Reset Zoom"
+                  className="h-7 w-7 p-0 text-slate-600 hover:bg-white"
+                  title="Reset Zoom 100%"
                 >
-                  <RotateCcw className="h-3 w-3 mr-0.5" /> 100%
+                  <RotateCcw className="h-3 w-3" />
                 </Button>
               </div>
 
-              {/* Expand / Collapse All */}
-              <div className="flex items-center gap-1">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => handleExpandAll(true)}
-                  className="h-8.5 px-2 text-xs gap-1 bg-white text-slate-700"
-                  title="Buka Semua Cabang"
-                >
-                  <Maximize2 className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">Buka Semua</span>
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => handleExpandAll(false)}
-                  className="h-8.5 px-2 text-xs gap-1 bg-white text-slate-700"
-                  title="Tutup Semua Cabang"
-                >
-                  <Minimize2 className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">Tutup Semua</span>
-                </Button>
-              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => handleExpandAll(true)}
+                className="h-8 px-2.5 text-xs gap-1 bg-white text-slate-700 whitespace-nowrap shrink-0"
+                title="Buka Semua Cabang"
+              >
+                <Maximize2 className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Buka Semua</span>
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => handleExpandAll(false)}
+                className="h-8 px-2.5 text-xs gap-1 bg-white text-slate-700 whitespace-nowrap shrink-0"
+                title="Tutup Semua Cabang"
+              >
+                <Minimize2 className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Tutup Semua</span>
+              </Button>
 
-              {/* Action: Tambah Posisi Manual */}
               <Button
                 variant="default"
                 size="sm"
                 onClick={() => setIsCreateOpen(true)}
-                className="h-8.5 px-2.5 text-xs gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs font-semibold"
+                className="h-8 px-3 text-xs gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs font-semibold whitespace-nowrap shrink-0"
                 title="Tambah Posisi Baru"
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">Tambah Posisi</span>
               </Button>
+            </div>
+          </div>
+
+          {/* Row 2: Proportional Filter Bar */}
+          <div className="grid gap-2.5 sm:grid-cols-3 pt-1 border-t border-slate-200/70">
+            <select
+              value={selectedDirectorate}
+              onChange={(e) => setSelectedDirectorate(e.target.value)}
+              className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 shadow-2xs focus:outline-none focus:ring-1 focus:ring-emerald-500"
+            >
+              <option value="ALL">Semua Direktorat (Seluruh Perusahaan)</option>
+              {directorateOptions.map((dir) => (
+                <option key={dir} value={dir}>
+                  {dir}
+                </option>
+              ))}
+            </select>
+
+            <select
+              value={selectedBu}
+              onChange={(e) => setSelectedBu(e.target.value)}
+              className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 shadow-2xs focus:outline-none focus:ring-1 focus:ring-emerald-500"
+            >
+              <option value="ALL">Semua BU ({buOptions.length})</option>
+              {buOptions.map((bu) => (
+                <option key={bu} value={bu}>
+                  {bu}
+                </option>
+              ))}
+            </select>
+
+            <div className="relative w-full">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              <Input
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Cari nama, NIK, jabatan..."
+                className="h-9 pl-9 text-xs bg-white"
+              />
             </div>
           </div>
 

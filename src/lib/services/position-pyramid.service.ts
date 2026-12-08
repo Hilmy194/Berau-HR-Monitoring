@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { resolveCareerLayerRank } from "@/lib/services/career-options-sync.service";
+import { getConfirmedSoRecords } from "@/lib/services/bc-org-override";
 
 export interface HierarchyEmployeeRecord {
   personnelNumber: string;
@@ -98,6 +99,44 @@ export async function getPositionHierarchyPyramidData() {
       tierRank,
     };
   });
+
+  const byNik = new Map<string, HierarchyEmployeeRecord>();
+  for (const rec of records) {
+    byNik.set(rec.personnelNumber, rec);
+  }
+
+  for (const r of getConfirmedSoRecords()) {
+    const dirName = r.directorate || "OPERATION & HSE DIRECTORATE";
+    const divName = r.division || "Lainnya";
+    const deptName = r.department || r.subDivision || divName || "Lainnya";
+    const buName = r.bu || "BC";
+    const posLabel = r.isVacant ? `${r.position} (Vacant)` : r.position;
+
+    const existing = r.nik ? byNik.get(r.nik) : undefined;
+    if (existing) {
+      existing.positionName = posLabel;
+      existing.businessUnit = buName || existing.businessUnit;
+      existing.direktorat = dirName;
+      existing.divisi = divName;
+      existing.department = deptName;
+      existing.tierRank = resolveCareerLayerRank(existing.layer, existing.psLevel, r.position);
+    } else {
+      const added: HierarchyEmployeeRecord = {
+        personnelNumber: r.nik || `VACANT-${r.row}`,
+        positionName: posLabel,
+        layer: null,
+        psLevel: null,
+        businessUnit: buName,
+        direktorat: dirName,
+        divisi: divName,
+        department: deptName,
+        personnelArea: "Lainnya",
+        tierRank: resolveCareerLayerRank(null, null, r.position),
+      };
+      records.push(added);
+      if (r.nik) byNik.set(r.nik, added);
+    }
+  }
 
   const businessUnits = Array.from(new Set(records.map((r) => r.businessUnit))).sort();
   const directorates = Array.from(new Set(records.map((r) => r.direktorat))).sort();

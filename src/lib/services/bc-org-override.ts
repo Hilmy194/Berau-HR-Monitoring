@@ -85,12 +85,16 @@ function nodeKeyFor(rec: BcOrgRecord): string {
   return rec.nik || `vacant-${rec.row}`;
 }
 
+export function getConfirmedSoRecords(): BcOrgRecord[] {
+  return ((rawData as { records: BcOrgRecord[] }).records || []).filter(
+    isConfirmedSoRecord
+  );
+}
+
 export function applyConfirmedSoUpdateOverrides(
   nodeMap: Map<string, ReportingTreeNode>
 ): void {
-  const records = ((rawData as { records: BcOrgRecord[] }).records || []).filter(
-    isConfirmedSoRecord
-  );
+  const records = getConfirmedSoRecords();
   if (records.length === 0) return;
 
   // Build head lookup maps for the confirmed 5 units

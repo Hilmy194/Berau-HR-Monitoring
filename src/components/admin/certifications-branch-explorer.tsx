@@ -149,7 +149,7 @@ export function CertificationsBranchExplorer({
               }`}
             >
               <LayoutGrid className="h-4 w-4" />
-              Katalog Kartu Interaktif
+              Katalog
             </button>
             <button
               type="button"

@@ -63,7 +63,7 @@ export default async function CertificationsMatrixPage({ searchParams }: PagePro
       <ModuleHero
         eyebrow="Organization Development & HSE"
         title="Matriks Sertifikasi & Izin Bekerja (Working Permit)"
-        description="Standar Izin Bekerja di Daerah Operasi (No. Dokumen: S-HCT-04.01) — Persyaratan Wajib Lisensi, Sertifikasi Internal, dan Eksternal per Posisi (Halaman 2 - 10)."
+        description="Standar Izin Bekerja di Daerah Operasi (No. Dokumen: S-HCT-04.01) — Persyaratan Wajib Lisensi, Sertifikasi Internal, dan Eksternal per Posisi."
         icon={Award}
       />
 

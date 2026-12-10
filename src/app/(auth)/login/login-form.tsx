@@ -1,12 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { signIn } from "next-auth/react";
 import { useSearchParams } from "next/navigation";
-import { AlertCircle, Loader2, ShieldCheck } from "lucide-react";
+import { AlertCircle, Loader2, LogIn, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 
 function getSafeCallbackUrl(callbackUrl: string | null | undefined) {
   if (!callbackUrl) return null;
@@ -38,6 +40,10 @@ function getLoginErrorMessage(errorCode: string | null | undefined): string | nu
       return "Akses ditolak. Pastikan email Google Anda terverifikasi dan terdaftar di Manajemen Pengguna.";
     case "DatabaseError":
       return "Gagal terhubung ke database lokal saat memverifikasi akun. Pastikan PostgreSQL lokal aktif.";
+    case "ManualLoginDisabled":
+      return "Login manual dinonaktifkan. Gunakan Google SSO.";
+    case "InvalidCredentials":
+      return "Email atau password salah.";
     case "OAuthSignin":
     case "OAuthCallback":
     case "OAuthCreateAccount":
@@ -71,11 +77,15 @@ function GoogleIcon() {
   );
 }
 
-export function LoginForm() {
+export function LoginForm({ manualLoginEnabled = false }: { manualLoginEnabled?: boolean }) {
   const searchParams = useSearchParams();
   const callbackUrl = searchParams?.get("callbackUrl");
   const queryErrorMessage = getLoginErrorMessage(searchParams?.get("error"));
   const [loading, setLoading] = useState(false);
+  const [manualLoading, setManualLoading] = useState(false);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [manualError, setManualError] = useState<string | null>(null);
 
   const handleGoogleSignIn = async () => {
     setLoading(true);
@@ -85,6 +95,35 @@ export function LoginForm() {
     } catch {
       toast.error("Terjadi kendala saat menghubungkan ke Google SSO.");
       setLoading(false);
+    }
+  };
+
+  const handleManualSignIn = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setManualError(null);
+    setManualLoading(true);
+    try {
+      const targetUrl = getSafeCallbackUrl(callbackUrl) || "/";
+      const res = await signIn("credentials", {
+        email: email.trim(),
+        password,
+        redirect: false,
+        callbackUrl: targetUrl,
+      });
+
+      if (!res || res.error) {
+        const msg = getLoginErrorMessage(res?.error) || "Gagal masuk. Periksa email dan password Anda.";
+        setManualError(msg);
+        toast.error(msg);
+        setManualLoading(false);
+        return;
+      }
+
+      window.location.assign(res.url || targetUrl);
+    } catch {
+      setManualError("Terjadi kendala saat login manual.");
+      toast.error("Terjadi kendala saat login manual.");
+      setManualLoading(false);
     }
   };
 
@@ -99,13 +138,13 @@ export function LoginForm() {
         </div>
       </CardHeader>
       <CardContent className="space-y-4 border-t bg-muted/20 pt-6">
-        {queryErrorMessage && (
+        {(queryErrorMessage || manualError) && (
           <div
             role="alert"
             className="flex items-start gap-2.5 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive"
           >
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-            <p className="leading-relaxed">{queryErrorMessage}</p>
+            <p className="leading-relaxed">{manualError || queryErrorMessage}</p>
           </div>
         )}
 
@@ -114,11 +153,66 @@ export function LoginForm() {
           variant="outline"
           className="h-11 w-full gap-2.5 border-slate-300 bg-white text-sm font-semibold text-slate-800 shadow-xs hover:bg-slate-50"
           onClick={handleGoogleSignIn}
-          disabled={loading}
+          disabled={loading || manualLoading}
         >
           {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <GoogleIcon />}
           {loading ? "Menghubungkan ke Google..." : "Masuk dengan Google"}
         </Button>
+
+        {manualLoginEnabled && (<>
+        <div className="relative flex items-center py-1">
+          <div className="flex-grow border-t border-border/70" />
+          <span className="mx-3 shrink-0 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+            atau login manual
+          </span>
+          <div className="flex-grow border-t border-border/70" />
+        </div>
+
+        <form onSubmit={handleManualSignIn} className="space-y-3">
+          <div className="space-y-1.5">
+            <Label htmlFor="login-email" className="text-xs font-medium">
+              Email
+            </Label>
+            <Input
+              id="login-email"
+              type="email"
+              placeholder="nama@beraucoal.co.id"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+              disabled={loading || manualLoading}
+              className="h-10 bg-background"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="login-password" className="text-xs font-medium">
+              Password
+            </Label>
+            <Input
+              id="login-password"
+              type="password"
+              placeholder="Masukkan password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+              disabled={loading || manualLoading}
+              className="h-10 bg-background"
+            />
+          </div>
+          <Button
+            type="submit"
+            className="h-10 w-full gap-2 text-sm font-semibold"
+            disabled={loading || manualLoading}
+          >
+            {manualLoading ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <LogIn className="h-4 w-4" />
+            )}
+            {manualLoading ? "Memverifikasi..." : "Masuk Manual"}
+          </Button>
+        </form>
+        </>)}
 
         <div className="flex items-start gap-2 rounded-lg border border-border/60 bg-background/70 p-3 text-[11px] text-muted-foreground">
           <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />

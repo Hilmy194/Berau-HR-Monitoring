@@ -8,10 +8,8 @@ import {
   isRoutePermitted,
   isWorkspacePermitted,
 } from "@/lib/menu-catalogue";
-import {
-  listEmployeeMaster,
-  resolveEmployeeForSession,
-} from "@/lib/services/hr-modules.service";
+import { listBigQueryEmployeeDirectoryOptions } from "@/lib/services/bq-employee.service";
+import { resolveEmployeeForSession } from "@/lib/services/hr-modules.service";
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -71,10 +69,18 @@ export default async function EmployeeGatewayPage() {
     redirect("/trainings");
   }
 
-  const allEmployeesMaster = await listEmployeeMaster().catch(() => []);
-  const employeeInDakar = resolveEmployeeForSession(allEmployeesMaster, session.user, {
-    allowFebriwiadiAlias: true,
-  });
+  const allEmployeesMaster = await listBigQueryEmployeeDirectoryOptions().catch(() => []);
+  const employeeInDakar = resolveEmployeeForSession(
+    allEmployeesMaster.map((e) => ({
+      employeeId: e.nik,
+      email: e.email,
+      name: e.name,
+      currentPosition: e.position,
+      department: e.department,
+    })),
+    session.user,
+    { allowFebriwiadiAlias: true }
+  );
 
   const userName = session.user.name || "Pengguna";
   const firstName = userName.split(" ")[0];
@@ -203,7 +209,7 @@ export default async function EmployeeGatewayPage() {
                 ).length;
 
                 return (
-                  <Link
+                  <a
                     key={ws.id}
                     href={`/api/workspace-mode?mode=leader&next=${encodeURIComponent(targetHref)}`}
                     className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-white/10 bg-slate-900/80 p-6 shadow-lg shadow-black/20 outline-none transition-all duration-200 hover:border-primary hover:bg-primary hover:shadow-[0_12px_36px_rgba(109,209,59,0.22)] focus-visible:border-primary focus-visible:bg-primary min-h-[220px]"
@@ -238,7 +244,7 @@ export default async function EmployeeGatewayPage() {
                         {permittedCount} Submenu Dibuka
                       </span>
                     </div>
-                  </Link>
+                  </a>
                 );
               })}
             </div>

@@ -4,6 +4,7 @@ import path from "node:path";
 import { NextResponse } from "next/server";
 import { assertAdmin } from "@/lib/api-guard";
 import { getNextIntegrationSchedule, readIntegrationSyncState } from "@/lib/integration-sync";
+import { invalidateBigQueryEmployeesCache } from "@/lib/services/bq-employee.service";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -43,6 +44,7 @@ export async function POST() {
       env: process.env,
     });
     child.unref();
+    invalidateBigQueryEmployeesCache();
   } catch (error) {
     console.error("Unable to start manual integration sync.", error);
     return NextResponse.json({ error: "Gagal memulai sinkronisasi." }, { status: 500 });

@@ -5,7 +5,7 @@ import { isRoutePermitted } from "@/lib/menu-catalogue";
 import { ModuleHero } from "@/components/admin/hr-module-ui";
 import { PresentationHubView } from "@/components/admin/presentation-hub-view";
 import { listPresentationSessions } from "@/lib/services/panelist-presentation.service";
-import { listEmployeeMaster } from "@/lib/services/hr-modules.service";
+import { listBigQueryEmployeeDirectoryOptions } from "@/lib/services/bq-employee.service";
 import {
   getLeaderSubordinateScope,
   isSubordinateEmployee,
@@ -34,7 +34,7 @@ export default async function PresentationPage({
   const params = await searchParams;
   const [rawSessions, rawEmployees, leaderScope] = await Promise.all([
     listPresentationSessions(),
-    listEmployeeMaster().catch(() => []),
+    listBigQueryEmployeeDirectoryOptions().catch(() => []),
     getLeaderSubordinateScope(session.user),
   ]);
 
@@ -55,24 +55,15 @@ export default async function PresentationPage({
         )
       : rawSessions;
 
-  const employees =
+  const employeeOptions =
     leaderScope.isLeaderScoped && hasAnySubordinates
       ? rawEmployees.filter((e) =>
           isSubordinateEmployee(leaderScope, {
-            nik: e.employeeId,
-            employeeId: e.profileId,
+            nik: e.nik,
             name: e.name,
           })
         )
       : rawEmployees;
-
-  const employeeOptions = employees.map((e) => ({
-    nik: e.employeeId || "",
-    name: e.name,
-    department: e.department || "",
-    position: e.currentPosition || "",
-    email: e.email || "",
-  }));
 
   return (
     <div className="space-y-6">

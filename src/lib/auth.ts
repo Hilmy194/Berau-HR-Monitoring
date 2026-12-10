@@ -78,6 +78,9 @@ export const authOptions: NextAuthOptions = {
         password: { label: "Password", type: "password" },
       },
       async authorize(credentials) {
+        if (process.env.ENABLE_MANUAL_LOGIN !== "true") {
+          throw new Error("ManualLoginDisabled");
+        }
         const email = credentials?.email?.toLowerCase().trim();
         const password = credentials?.password;
         if (!email || !password) return null;

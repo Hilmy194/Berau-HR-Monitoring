@@ -1,12 +1,9 @@
 import { redirect } from "next/navigation";
-import Link from "next/link";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { ROLE, ROLE_LABELS } from "@/lib/roles";
-import {
-  listEmployeeMaster,
-  resolveEmployeeForSession,
-} from "@/lib/services/hr-modules.service";
+import { listBigQueryEmployeeDirectoryOptions } from "@/lib/services/bq-employee.service";
+import { resolveEmployeeForSession } from "@/lib/services/hr-modules.service";
 import {
   ArrowUpRight,
   Building2,
@@ -34,10 +31,18 @@ export default async function ChooseRolePage() {
     session.user.role === ROLE.HR_ADMIN ||
     session.user.role === ROLE.HR_USER;
 
-  const allEmployeesMaster = await listEmployeeMaster().catch(() => []);
-  const employeeInDakar = resolveEmployeeForSession(allEmployeesMaster, session.user, {
-    allowFebriwiadiAlias: true,
-  });
+  const allEmployeesMaster = await listBigQueryEmployeeDirectoryOptions().catch(() => []);
+  const employeeInDakar = resolveEmployeeForSession(
+    allEmployeesMaster.map((e) => ({
+      employeeId: e.nik,
+      email: e.email,
+      name: e.name,
+      currentPosition: e.position,
+      department: e.department,
+    })),
+    session.user,
+    { allowFebriwiadiAlias: true }
+  );
 
   const userName = session.user.name || "Pengguna";
   const firstName = userName.split(" ")[0];
@@ -95,7 +100,7 @@ export default async function ChooseRolePage() {
         <div className="grid flex-1 gap-6 md:grid-cols-2 content-center my-auto">
           {/* CARD 1: HR */}
           {isHrAdmin ? (
-            <Link
+            <a
               href="/api/workspace-mode?mode=hr&next=/admin"
               className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-white/10 bg-slate-900/80 p-6 sm:p-7 shadow-lg shadow-black/20 outline-none transition-all duration-200 hover:border-primary hover:bg-primary hover:shadow-[0_12px_36px_rgba(109,209,59,0.22)] focus-visible:border-primary focus-visible:bg-primary min-h-[280px]"
             >
@@ -140,7 +145,7 @@ export default async function ChooseRolePage() {
                   Akses Terbuka
                 </span>
               </div>
-            </Link>
+            </a>
           ) : (
             <div className="relative flex flex-col justify-between overflow-hidden rounded-2xl border border-white/5 bg-slate-900/40 p-6 sm:p-7 opacity-55 select-none min-h-[280px]">
               <span className="pointer-events-none absolute -bottom-4 -right-1 text-6xl font-black text-white/[0.015]">
@@ -183,7 +188,7 @@ export default async function ChooseRolePage() {
           )}
 
           {/* CARD 2: KARYAWAN -> Set mode=leader & masuk ke /employee-gateway */}
-          <Link
+          <a
             href="/api/workspace-mode?mode=leader&next=/employee-gateway"
             className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-white/10 bg-slate-900/80 p-6 sm:p-7 shadow-lg shadow-black/20 outline-none transition-all duration-200 hover:border-primary hover:bg-primary hover:shadow-[0_12px_36px_rgba(109,209,59,0.22)] focus-visible:border-primary focus-visible:bg-primary min-h-[280px]"
           >
@@ -230,7 +235,7 @@ export default async function ChooseRolePage() {
                 Akses Terbuka
               </span>
             </div>
-          </Link>
+          </a>
         </div>
 
         <footer className="relative mt-6 pt-3 border-t border-white/5 flex items-center justify-between text-[11px] text-slate-500 shrink-0">

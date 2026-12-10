@@ -1,6 +1,46 @@
 import { prisma } from "@/lib/prisma";
 import { getSyncedEmployeePhotoNiks, resolveEmployeePhotoUrl } from "@/lib/employee-photos";
+import { readIntegrationSyncState } from "@/lib/integration-sync";
 import type { TalentDevelopmentCandidate, TalentTrack } from "./talent-development.service";
+
+const BQ_CACHE_TTL_MS = 5 * 60 * 1000;
+
+export type EmployeeDirectoryOption = {
+  nik: string;
+  name: string;
+  department: string;
+  position: string;
+  email: string;
+};
+
+type BqEmployeeCacheStore = {
+  employees: { data: TalentDevelopmentCandidate[]; cachedAt: number; syncFinishedAt: string | null } | null;
+  employeesInFlight: Promise<TalentDevelopmentCandidate[]> | null;
+  directory: { data: EmployeeDirectoryOption[]; cachedAt: number; syncFinishedAt: string | null } | null;
+  directoryInFlight: Promise<EmployeeDirectoryOption[]> | null;
+};
+
+const globalForBqCache = globalThis as typeof globalThis & {
+  __bqEmployeeCache?: BqEmployeeCacheStore;
+};
+
+function getBqCacheStore(): BqEmployeeCacheStore {
+  if (!globalForBqCache.__bqEmployeeCache) {
+    globalForBqCache.__bqEmployeeCache = {
+      employees: null,
+      employeesInFlight: null,
+      directory: null,
+      directoryInFlight: null,
+    };
+  }
+  return globalForBqCache.__bqEmployeeCache;
+}
+
+export function invalidateBigQueryEmployeesCache(): void {
+  const store = getBqCacheStore();
+  store.employees = null;
+  store.directory = null;
+}
 
 type RawEmployee = {
   personnel_number: string;
@@ -165,6 +205,44 @@ function formatEducation(
  * existing UI contract and does not invent values that BQ does not provide.
  */
 export async function listBigQueryEmployees(personnelNumber?: string): Promise<TalentDevelopmentCandidate[]> {
+  if (personnelNumber) {
+    return fetchBigQueryEmployees(personnelNumber);
+  }
+
+  const store = getBqCacheStore();
+  const syncState = await readIntegrationSyncState().catch(() => null);
+  const currentSyncFinishedAt = syncState?.finishedAt ?? null;
+  const now = Date.now();
+
+  if (
+    store.employees &&
+    now - store.employees.cachedAt < BQ_CACHE_TTL_MS &&
+    store.employees.syncFinishedAt === currentSyncFinishedAt
+  ) {
+    return store.employees.data;
+  }
+
+  if (store.employeesInFlight) {
+    return store.employeesInFlight;
+  }
+
+  store.employeesInFlight = fetchBigQueryEmployees()
+    .then((data) => {
+      store.employees = {
+        data,
+        cachedAt: Date.now(),
+        syncFinishedAt: currentSyncFinishedAt,
+      };
+      return data;
+    })
+    .finally(() => {
+      store.employeesInFlight = null;
+    });
+
+  return store.employeesInFlight;
+}
+
+async function fetchBigQueryEmployees(personnelNumber?: string): Promise<TalentDevelopmentCandidate[]> {
   const [hasCellPhone, { hasDegree, hasSchool }] = await Promise.all([
     ensureBqCellPhoneColumn(),
     ensureBqEducationColumns(),
@@ -434,6 +512,80 @@ export async function listBigQueryEmployees(personnelNumber?: string): Promise<T
       dataSignals: countSignals(track),
     };
   });
+}
+
+/**
+ * Lightweight employee directory query for dropdowns/selectors without loading
+ * full talent profiles, assessments, certifications, or career histories.
+ */
+export async function listBigQueryEmployeeDirectoryOptions(): Promise<EmployeeDirectoryOption[]> {
+  const store = getBqCacheStore();
+  const syncState = await readIntegrationSyncState().catch(() => null);
+  const currentSyncFinishedAt = syncState?.finishedAt ?? null;
+  const now = Date.now();
+
+  if (
+    store.directory &&
+    now - store.directory.cachedAt < BQ_CACHE_TTL_MS &&
+    store.directory.syncFinishedAt === currentSyncFinishedAt
+  ) {
+    return store.directory.data;
+  }
+
+  if (store.directoryInFlight) {
+    return store.directoryInFlight;
+  }
+
+  store.directoryInFlight = prisma
+    .$queryRaw<
+      Array<{
+        personnel_number: string;
+        employee_name: string | null;
+        department: string | null;
+        position_name: string | null;
+        office_email: string | null;
+      }>
+    >`
+      WITH latest_active_period AS (
+        SELECT MAX(data_period) AS max_period FROM bq_raw.p_emps
+      )
+      SELECT
+        btrim(personnel_number) AS personnel_number,
+        (array_agg(employee_name ORDER BY data_period DESC NULLS LAST)
+          FILTER (WHERE NULLIF(btrim(employee_name), '') IS NOT NULL))[1] AS employee_name,
+        (array_agg(department ORDER BY data_period DESC NULLS LAST)
+          FILTER (WHERE NULLIF(btrim(department), '') IS NOT NULL))[1] AS department,
+        (array_agg(position_name ORDER BY data_period DESC NULLS LAST)
+          FILTER (WHERE NULLIF(btrim(position_name), '') IS NOT NULL))[1] AS position_name,
+        (array_agg(office_email ORDER BY data_period DESC NULLS LAST)
+          FILTER (WHERE NULLIF(btrim(office_email), '') IS NOT NULL))[1] AS office_email
+      FROM bq_raw.p_emps
+      WHERE personnel_number IS NOT NULL
+        AND btrim(personnel_number) <> ''
+        AND data_period = (SELECT max_period FROM latest_active_period)
+      GROUP BY btrim(personnel_number)
+      ORDER BY employee_name ASC NULLS LAST
+    `
+    .then((rows) => {
+      const options: EmployeeDirectoryOption[] = rows.map((row) => ({
+        nik: row.personnel_number,
+        name: text(row.employee_name, row.personnel_number),
+        department: cleanValue(row.department) ?? "-",
+        position: cleanValue(row.position_name) ?? "-",
+        email: cleanValue(row.office_email) ?? "",
+      }));
+      store.directory = {
+        data: options,
+        cachedAt: Date.now(),
+        syncFinishedAt: currentSyncFinishedAt,
+      };
+      return options;
+    })
+    .finally(() => {
+      store.directoryInFlight = null;
+    });
+
+  return store.directoryInFlight;
 }
 
 /** Returns every development-program history record without collapsing rows per employee. */

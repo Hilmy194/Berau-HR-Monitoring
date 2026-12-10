@@ -279,11 +279,18 @@ export async function loadEmployeeMasterPopulation() {
  * Prioritizes combined email+name or exact name matches before falling back to email,
  * because shared site emails (e.g. site HR admin email) can appear on multiple BQ rows.
  */
-export function resolveEmployeeForSession(
-  employees: EmployeeMaster[],
+export function resolveEmployeeForSession<
+  T extends {
+    email?: string | null;
+    name: string;
+    employeeId?: string | null;
+    profileId?: string | null;
+  },
+>(
+  employees: T[],
   sessionUser: { email?: string | null; name?: string | null; nik?: string | null },
   options?: { allowFebriwiadiAlias?: boolean }
-): EmployeeMaster | undefined {
+): T | undefined {
   const emailLower = (sessionUser.email || "").toLowerCase().trim();
   const nameLower = (sessionUser.name || "").toLowerCase().trim();
   const nikTrimmed = (sessionUser.nik || "").trim();

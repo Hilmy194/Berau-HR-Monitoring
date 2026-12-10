@@ -1,14 +1,12 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 import { signIn } from "next-auth/react";
 import { useSearchParams } from "next/navigation";
-import { AlertCircle, KeyRound, Loader2, Mail, ShieldCheck } from "lucide-react";
+import { AlertCircle, Loader2, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 
 function getSafeCallbackUrl(callbackUrl: string | null | undefined) {
   if (!callbackUrl) return null;
@@ -34,9 +32,6 @@ function getLoginErrorMessage(errorCode: string | null | undefined): string | nu
   switch (errorCode) {
     case "AccountNotRegistered":
       return "Email Anda belum terdaftar di Manajemen Pengguna. Silakan hubungi Admin HR untuk didaftarkan.";
-    case "InvalidCredentials":
-    case "CredentialsSignin":
-      return "Email atau password salah.";
     case "DomainNotAllowed":
       return "Akun tidak terdaftar";
     case "AccessDenied":
@@ -81,53 +76,8 @@ export function LoginForm() {
   const callbackUrl = searchParams?.get("callbackUrl");
   const queryErrorMessage = getLoginErrorMessage(searchParams?.get("error"));
   const [loading, setLoading] = useState(false);
-  const [credentialsLoading, setCredentialsLoading] = useState(false);
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [formError, setFormError] = useState<string | null>(null);
-
-  const errorMessage = formError ?? queryErrorMessage;
-
-  const handleCredentialsSignIn = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    setFormError(null);
-    const trimmedEmail = email.trim();
-    if (!trimmedEmail || !password) {
-      setFormError("Email dan password wajib diisi.");
-      return;
-    }
-
-    setCredentialsLoading(true);
-    try {
-      const targetUrl = getSafeCallbackUrl(callbackUrl) || "/";
-      const res = await signIn("credentials", {
-        email: trimmedEmail,
-        password,
-        redirect: false,
-        callbackUrl: targetUrl,
-      });
-
-      if (res?.error) {
-        setFormError(getLoginErrorMessage(res.error) || "Email atau password salah.");
-        setCredentialsLoading(false);
-        return;
-      }
-
-      if (res?.ok) {
-        window.location.href = res.url || targetUrl;
-        return;
-      }
-
-      setFormError("Gagal masuk menggunakan email & password.");
-      setCredentialsLoading(false);
-    } catch {
-      toast.error("Terjadi kendala saat memproses login.");
-      setCredentialsLoading(false);
-    }
-  };
 
   const handleGoogleSignIn = async () => {
-    setFormError(null);
     setLoading(true);
     try {
       const targetUrl = getSafeCallbackUrl(callbackUrl) || "/";
@@ -144,92 +94,27 @@ export function LoginForm() {
         <div className="space-y-1.5">
           <CardTitle className="text-2xl">Masuk ke Harmoni</CardTitle>
           <CardDescription>
-            Gunakan email perusahaan yang terdaftar di Manajemen Pengguna atau masuk dengan Google SSO.
+            Gunakan akun Google perusahaan Anda yang terdaftar di Manajemen Pengguna.
           </CardDescription>
         </div>
       </CardHeader>
       <CardContent className="space-y-4 border-t bg-muted/20 pt-6">
-        {errorMessage && (
+        {queryErrorMessage && (
           <div
             role="alert"
             className="flex items-start gap-2.5 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive"
           >
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-            <p className="leading-relaxed">{errorMessage}</p>
+            <p className="leading-relaxed">{queryErrorMessage}</p>
           </div>
         )}
-
-        <form onSubmit={handleCredentialsSignIn} className="space-y-3">
-          <div className="space-y-1.5">
-            <Label htmlFor="login-email" className="text-xs font-medium text-foreground">
-              Email
-            </Label>
-            <div className="relative">
-              <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                id="login-email"
-                type="email"
-                autoComplete="email"
-                placeholder="nama@beraucoal.co.id"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                disabled={credentialsLoading || loading}
-                className="h-10 bg-white pl-9 text-sm"
-                required
-              />
-            </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="login-password" className="text-xs font-medium text-foreground">
-              Password
-            </Label>
-            <div className="relative">
-              <KeyRound className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                id="login-password"
-                type="password"
-                autoComplete="current-password"
-                placeholder="Masukkan password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                disabled={credentialsLoading || loading}
-                className="h-10 bg-white pl-9 text-sm"
-                required
-              />
-            </div>
-          </div>
-
-          <Button
-            type="submit"
-            className="h-10 w-full text-sm font-semibold"
-            disabled={credentialsLoading || loading}
-          >
-            {credentialsLoading ? (
-              <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Memverifikasi...
-              </>
-            ) : (
-              "Masuk dengan Email & Password"
-            )}
-          </Button>
-        </form>
-
-        <div className="relative flex items-center py-1">
-          <div className="grow border-t border-border" />
-          <span className="mx-3 shrink-0 text-[11px] uppercase tracking-wider text-muted-foreground">
-            atau
-          </span>
-          <div className="grow border-t border-border" />
-        </div>
 
         <Button
           type="button"
           variant="outline"
           className="h-11 w-full gap-2.5 border-slate-300 bg-white text-sm font-semibold text-slate-800 shadow-xs hover:bg-slate-50"
           onClick={handleGoogleSignIn}
-          disabled={loading || credentialsLoading}
+          disabled={loading}
         >
           {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <GoogleIcon />}
           {loading ? "Menghubungkan ke Google..." : "Masuk dengan Google"}

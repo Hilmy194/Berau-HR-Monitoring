@@ -181,12 +181,13 @@ export default async function DevelopmentProgramPage({
               <thead className="border-b bg-slate-50/90 text-[11px] font-semibold uppercase tracking-wider text-slate-600">
                 <tr>
                   <th className="px-3 py-2.5 w-10 text-center text-slate-400">No</th>
-                  <th className="px-3 py-2.5">Karyawan &amp; Posisi</th>
-                  <th className="px-3 py-2.5">Departemen &amp; Divisi</th>
+                  <th className="px-3 py-2.5">Karyawan</th>
                   <th className="px-3 py-2.5 text-center">Tahun Join</th>
                   <th className="px-3 py-2.5 text-right whitespace-nowrap">Promosi Terakhir</th>
                   <th className="px-3 py-2.5 text-right whitespace-nowrap">Masa di Posisi</th>
-                  <th className="px-3 py-2.5 border-l border-slate-200/80">Program &amp; Batch</th>
+                  <th className="px-3 py-2.5 border-l border-slate-200/80">Posisi saat DP</th>
+                  <th className="px-3 py-2.5">Departemen &amp; Divisi saat DP</th>
+                  <th className="px-3 py-2.5">Program &amp; Batch</th>
                   <th className="px-3 py-2.5 text-center">Tahun DP</th>
                   <th className="px-3 py-2.5 text-center">Hasil &amp; Skor</th>
                 </tr>
@@ -237,20 +238,10 @@ export default async function DevelopmentProgramPage({
                                 )}
                               </div>
                               <div className="text-[11px] text-slate-500 line-clamp-1" title={lead.currentPosition}>
-                                {lead.currentPosition}
+                                Saat ini: {lead.currentPosition}
                               </div>
-                            </td>
-
-                            {/* Department & Division */}
-                            <td
-                              rowSpan={items.length}
-                              className="px-3 py-2.5 align-top border-b border-slate-200"
-                            >
-                              <div className="font-medium text-slate-800 line-clamp-1" title={lead.department}>
+                              <div className="text-[10px] text-slate-400 line-clamp-1" title={`${lead.department} · ${lead.division}`}>
                                 {lead.department}
-                              </div>
-                              <div className="text-[10px] text-slate-400 line-clamp-1" title={`${lead.division} · ${lead.directorate}`}>
-                                {lead.division}
                               </div>
                             </td>
 
@@ -286,8 +277,28 @@ export default async function DevelopmentProgramPage({
                           </>
                         )}
 
+                        {/* Position & Department/Division AT THE TIME of this DP (per row) */}
+                        <td className="px-3 py-2.5 border-l border-slate-200/80 align-top">
+                          <div className="font-medium text-slate-800 line-clamp-2" title={row.positionAtDp}>
+                            {row.positionAtDp}
+                          </div>
+                          {row.positionAtDp !== row.currentPosition && (
+                            <span className="mt-0.5 inline-block rounded bg-amber-50 border border-amber-200 px-1.5 py-0 text-[9.5px] font-semibold text-amber-700">
+                              Berbeda dari posisi saat ini
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-3 py-2.5 align-top">
+                          <div className="font-medium text-slate-800 line-clamp-1" title={row.departmentAtDp}>
+                            {row.departmentAtDp}
+                          </div>
+                          <div className="text-[10px] text-slate-400 line-clamp-1" title={`${row.divisionAtDp} · ${row.directorateAtDp}`}>
+                            {row.divisionAtDp}
+                          </div>
+                        </td>
+
                         {/* Program & Batch (Stacked per DP) */}
-                        <td className="px-3 py-2.5 border-l border-slate-200/80">
+                        <td className="px-3 py-2.5">
                           <div className="flex items-center gap-1.5">
                             {items.length > 1 && (
                               <span className="text-[10px] font-bold text-slate-400 font-mono">

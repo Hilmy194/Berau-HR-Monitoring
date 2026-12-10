@@ -13,6 +13,12 @@ export const PRESENTATION_TYPES = [
   "Coaching",
   "Assessment",
   "Promotion",
+  "Promotion to Permanent",
+  "Promotion to Manager",
+  "Promotion to Superintendent",
+  "Promotion to Supervisor",
+  "Mid Evaluation Program",
+  "Final Evaluation Program",
   "Lainnya",
 ] as const;
 

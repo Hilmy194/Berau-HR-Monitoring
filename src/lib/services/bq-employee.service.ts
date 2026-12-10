@@ -117,6 +117,11 @@ type RawDevelopmentProgram = {
   dp_program_year: bigint | number | null;
   final_score: number | null;
   final_rating: string | null;
+  org_position: string | null;
+  org_department: string | null;
+  org_division: string | null;
+  org_directorate: string | null;
+  org_period: number | null;
 };
 
 export type BigQueryDevelopmentProgram = {
@@ -126,6 +131,13 @@ export type BigQueryDevelopmentProgram = {
   year: number | null;
   finalScore: number | null;
   finalRating: string | null;
+  /** Org info of the employee at the time of this DP (nearest p_emps snapshot). */
+  positionAtDp: string | null;
+  departmentAtDp: string | null;
+  divisionAtDp: string | null;
+  directorateAtDp: string | null;
+  /** p_emps data_period of the snapshot used (YYYYMM), for transparency. */
+  orgSnapshotPeriod: number | null;
 };
 
 let cellPhoneEnsured = false;
@@ -591,17 +603,39 @@ export async function listBigQueryEmployeeDirectoryOptions(): Promise<EmployeeDi
 /** Returns every development-program history record without collapsing rows per employee. */
 export async function listBigQueryDevelopmentPrograms(): Promise<BigQueryDevelopmentProgram[]> {
   const rows = await prisma.$queryRaw<RawDevelopmentProgram[]>`
-    SELECT btrim(personnel_number) AS personnel_number,
-      btrim(dp_program_name) AS dp_program_name,
-      dp_program_batch,
-      dp_program_year,
-      final_score,
-      NULLIF(btrim(final_rating), '') AS final_rating
-    FROM bq_raw.p_dp_history
-    WHERE personnel_number IS NOT NULL AND btrim(personnel_number) <> ''
-      AND dp_program_name IS NOT NULL AND btrim(dp_program_name) <> ''
-    ORDER BY dp_program_year DESC NULLS LAST, start_date DESC NULLS LAST,
-      dp_program_name, dp_program_batch DESC NULLS LAST
+    SELECT btrim(d.personnel_number) AS personnel_number,
+      btrim(d.dp_program_name) AS dp_program_name,
+      d.dp_program_batch,
+      d.dp_program_year,
+      d.final_score,
+      NULLIF(btrim(d.final_rating), '') AS final_rating,
+      snap.position_name AS org_position,
+      snap.department AS org_department,
+      snap.divisi AS org_division,
+      snap.direktorat AS org_directorate,
+      snap.period_ym AS org_period
+    FROM bq_raw.p_dp_history d
+    LEFT JOIN LATERAL (
+      SELECT NULLIF(btrim(e.position_name), '') AS position_name,
+        NULLIF(btrim(e.department), '') AS department,
+        NULLIF(btrim(e.divisi), '') AS divisi,
+        NULLIF(btrim(e.direktorat), '') AS direktorat,
+        CASE WHEN e.data_period >= 10000000 THEN e.data_period / 100 ELSE e.data_period END AS period_ym
+      FROM bq_raw.p_emps e
+      WHERE btrim(e.personnel_number) = btrim(d.personnel_number)
+      ORDER BY
+        -- Prefer the latest snapshot at/before the DP start; else the nearest later one.
+        (CASE WHEN (CASE WHEN e.data_period >= 10000000 THEN e.data_period / 100 ELSE e.data_period END)
+              <= COALESCE(to_char(d.start_date, 'YYYYMM')::int, d.dp_program_year::int * 100 + 6)
+          THEN 0 ELSE 1 END),
+        ABS((CASE WHEN e.data_period >= 10000000 THEN e.data_period / 100 ELSE e.data_period END)
+            - COALESCE(to_char(d.start_date, 'YYYYMM')::int, d.dp_program_year::int * 100 + 6))
+      LIMIT 1
+    ) snap ON d.dp_program_year IS NOT NULL OR d.start_date IS NOT NULL
+    WHERE d.personnel_number IS NOT NULL AND btrim(d.personnel_number) <> ''
+      AND d.dp_program_name IS NOT NULL AND btrim(d.dp_program_name) <> ''
+    ORDER BY d.dp_program_year DESC NULLS LAST, d.start_date DESC NULLS LAST,
+      d.dp_program_name, d.dp_program_batch DESC NULLS LAST
   `;
 
   return rows.map((row) => ({
@@ -611,6 +645,11 @@ export async function listBigQueryDevelopmentPrograms(): Promise<BigQueryDevelop
     year: nullableNumber(row.dp_program_year),
     finalScore: nullableNumber(row.final_score),
     finalRating: cleanValue(row.final_rating) ?? null,
+    positionAtDp: row.org_position,
+    departmentAtDp: row.org_department,
+    divisionAtDp: row.org_division,
+    directorateAtDp: row.org_directorate,
+    orgSnapshotPeriod: nullableNumber(row.org_period),
   }));
 }
 

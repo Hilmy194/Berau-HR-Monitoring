@@ -7,6 +7,26 @@ import {
   type AssignedPanelistInput,
 } from "@/lib/services/panelist-presentation.service";
 
+function resolvePublicOrigin(req: Request): string {
+  const fwdHost = req.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
+  const fwdProto = req.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() || "https";
+  if (fwdHost && !fwdHost.startsWith("localhost") && !fwdHost.startsWith("127.0.0.1")) {
+    return `${fwdProto}://${fwdHost}`;
+  }
+  const host = req.headers.get("host")?.trim();
+  if (host && !host.startsWith("localhost") && !host.startsWith("127.0.0.1")) {
+    const reqUrl = new URL(req.url);
+    const proto = reqUrl.protocol.replace(":", "") || "https";
+    return `${proto}://${host}`;
+  }
+  const envUrl = process.env.HARMONI_URL || process.env.NEXTAUTH_URL;
+  if (envUrl && !envUrl.includes("localhost") && !envUrl.includes("127.0.0.1")) {
+    return envUrl.replace(/\/$/, "");
+  }
+  const reqUrl = new URL(req.url);
+  return `${reqUrl.protocol}//${reqUrl.host}`;
+}
+
 export async function GET() {
   const session = await getServerSession(authOptions);
   if (!session?.user) {
@@ -50,8 +70,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const reqUrl = new URL(request.url);
-    const baseUrl = `${reqUrl.protocol}//${reqUrl.host}`;
+    const baseUrl = resolvePublicOrigin(request);
 
     const created = await createPresentationSessionAndNotify({
       participantName: body.participantName,

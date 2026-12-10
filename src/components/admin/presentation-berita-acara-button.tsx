@@ -1,11 +1,21 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { Download, FileText, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { ratingValueToLabel } from "@/lib/panelist-coaching-criteria";
 import type { PresentationSessionDetail } from "@/lib/services/panelist-presentation.service";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 
 async function loadImageWithAspect(
   src: string
@@ -49,8 +59,30 @@ export function PresentationBeritaAcaraButton({
   label?: string;
 }) {
   const [generating, setGenerating] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [panelistRepName, setPanelistRepName] = useState(
+    () => initialDetail?.evaluations[0]?.panelistName || ""
+  );
 
-  const handleDownload = async () => {
+  const openConfirmDialog = () => {
+    setPanelistRepName(
+      (prev) => prev.trim() || initialDetail?.evaluations[0]?.panelistName || ""
+    );
+    setConfirmOpen(true);
+  };
+
+  const handleConfirmSubmit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const cleaned = panelistRepName.trim();
+    if (!cleaned) {
+      toast.error("Nama Perwakilan Panelis wajib diisi.");
+      return;
+    }
+    setConfirmOpen(false);
+    void handleDownload(cleaned);
+  };
+
+  const handleDownload = async (confirmedRepName: string) => {
     setGenerating(true);
     try {
       let detail = initialDetail;
@@ -401,7 +433,7 @@ export function PresentationBeritaAcaraButton({
       doc.text("Mengetahui / Penyelenggara HR,", margin + sigW * 0.5, y, {
         align: "center",
       });
-      doc.text("Perwakilan Panelis / Atasan,", margin + sigW * 1.5, y, {
+      doc.text("Perwakilan Panelis,", margin + sigW * 1.5, y, {
         align: "center",
       });
       y += 18;
@@ -416,7 +448,11 @@ export function PresentationBeritaAcaraButton({
         align: "center",
       });
       doc.text(
-        clean(detail.evaluations[0]?.panelistName || "Ketua Panelis"),
+        clean(
+          confirmedRepName ||
+            detail.evaluations[0]?.panelistName ||
+            "Perwakilan Panelis"
+        ),
         margin + sigW * 1.5,
         y,
         { align: "center" }
@@ -482,27 +518,68 @@ export function PresentationBeritaAcaraButton({
   const buttonText = label ?? (compact ? "Unduh" : "Unduh Berita Acara");
 
   return (
-    <Button
-      type="button"
-      variant="outline"
-      size="sm"
-      disabled={generating}
-      onClick={handleDownload}
-      className={
-        compact
-          ? "h-8 gap-1.5 border-blue-200 bg-blue-50/70 text-blue-700 hover:bg-blue-100 text-xs px-2.5"
-          : "gap-1.5 border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs"
-      }
-      title="Unduh Berita Acara (PDF)"
-    >
-      {generating ? (
-        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-      ) : compact ? (
-        <Download className="h-3.5 w-3.5" />
-      ) : (
-        <FileText className="h-3.5 w-3.5" />
-      )}
-      {generating ? "Membuat..." : buttonText}
-    </Button>
+    <>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        disabled={generating}
+        onClick={openConfirmDialog}
+        className={
+          compact
+            ? "h-8 gap-1.5 border-blue-200 bg-blue-50/70 text-blue-700 hover:bg-blue-100 text-xs px-2.5"
+            : "gap-1.5 border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs"
+        }
+        title="Unduh Berita Acara (PDF)"
+      >
+        {generating ? (
+          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+        ) : compact ? (
+          <Download className="h-3.5 w-3.5" />
+        ) : (
+          <FileText className="h-3.5 w-3.5" />
+        )}
+        {generating ? "Membuat..." : buttonText}
+      </Button>
+
+      <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Konfirmasi Perwakilan Panelis</DialogTitle>
+            <DialogDescription>
+              Masukkan nama Perwakilan Panelis yang akan dicantumkan pada kolom tanda tangan Berita Acara.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleConfirmSubmit} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor={`panelist-rep-${sessionId}`}>
+                Nama Perwakilan Panelis
+              </Label>
+              <Input
+                id={`panelist-rep-${sessionId}`}
+                value={panelistRepName}
+                onChange={(e) => setPanelistRepName(e.target.value)}
+                placeholder="Contoh: Aditya Perkasa"
+                autoFocus
+                required
+              />
+            </div>
+            <DialogFooter className="gap-2 sm:gap-0">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setConfirmOpen(false)}
+              >
+                Batal
+              </Button>
+              <Button type="submit" disabled={generating || !panelistRepName.trim()}>
+                <Download className="mr-1.5 h-3.5 w-3.5" />
+                Unduh Berita Acara
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

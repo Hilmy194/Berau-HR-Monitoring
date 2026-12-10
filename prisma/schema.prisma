@@ -1088,3 +1088,110 @@ model WeSignMovementStaging {
   @@index([createdAt])
   @@map("wesign_movement_staging")
 }
+
+model PanelistCoachingEvaluation {
+  id                String               @id @default(cuid())
+  sessionId         String?              @map("session_id")
+  presentationDate  DateTime             @map("presentation_date")
+  panelistName      String               @map("panelist_name")
+  panelistEmail     String?              @map("panelist_email")
+  participantName   String               @map("participant_name")
+  participantKey    String               @map("participant_key")
+  participantDept   String               @map("participant_dept")
+  scores            Json
+  averageScore      Float                @map("average_score")
+  dimensionAverages Json                 @map("dimension_averages")
+  strength          String?              @db.Text
+  weakness          String?              @db.Text
+  conclusion        String
+  additionalNote    String?              @map("additional_note") @db.Text
+  submittedById     String?              @map("submitted_by_id")
+  createdAt         DateTime             @default(now()) @map("created_at")
+  updatedAt         DateTime             @updatedAt @map("updated_at")
+  session           PresentationSession? @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+
+  @@index([sessionId])
+  @@index([participantKey])
+  @@index([presentationDate])
+  @@map("panelist_coaching_evaluations")
+}
+
+model PresentationSession {
+  id               String                           @id @default(cuid())
+  participantName  String                           @map("participant_name")
+  participantNik   String?                          @map("participant_nik")
+  participantDept  String                           @map("participant_dept")
+  presentationType String                           @default("Coaching") @map("presentation_type")
+  title            String?
+  presentationDate DateTime                         @map("presentation_date")
+  presentationTime String?                          @map("presentation_time")
+  location         String?
+  status           String                           @default("OPEN")
+  finalResult      String?                          @map("final_result")
+  createdById      String?                          @map("created_by_id")
+  createdByName    String?                          @map("created_by_name")
+  createdAt        DateTime                         @default(now()) @map("created_at")
+  updatedAt        DateTime                         @updatedAt @map("updated_at")
+  assignments      PresentationPanelistAssignment[]
+  evaluations      PanelistCoachingEvaluation[]
+  aiSummary        PresentationAiSummary?
+
+  @@index([presentationDate])
+  @@index([status])
+  @@map("presentation_sessions")
+}
+
+model PresentationPanelistAssignment {
+  id            String              @id @default(cuid())
+  sessionId     String              @map("session_id")
+  panelistNik   String?             @map("panelist_nik")
+  panelistName  String              @map("panelist_name")
+  panelistEmail String?             @map("panelist_email")
+  status        String              @default("PENDING")
+  emailSent     Boolean             @default(false) @map("email_sent")
+  emailSentAt   DateTime?           @map("email_sent_at")
+  emailError    String?             @map("email_error")
+  submittedAt   DateTime?           @map("submitted_at")
+  createdAt     DateTime            @default(now()) @map("created_at")
+  updatedAt     DateTime            @updatedAt @map("updated_at")
+  session       PresentationSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId])
+  @@index([panelistEmail])
+  @@map("presentation_panelist_assignments")
+}
+
+model PresentationAiSummary {
+  id                String              @id @default(cuid())
+  sessionId         String              @unique @map("session_id")
+  evaluationCount   Int                 @map("evaluation_count")
+  overallAverage    Float               @map("overall_average")
+  overallSummary    String              @map("overall_summary") @db.Text
+  categorySummaries Json                @map("category_summaries")
+  strengthsSummary  String              @map("strengths_summary") @db.Text
+  weaknessSummary   String              @map("weakness_summary") @db.Text
+  recommendation    String              @db.Text
+  modelUsed         String?             @map("model_used")
+  createdAt         DateTime            @default(now()) @map("created_at")
+  updatedAt         DateTime            @updatedAt @map("updated_at")
+  session           PresentationSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@map("presentation_ai_summaries")
+}
+
+model PanelistCoachingAiSummary {
+  id               String   @id @default(cuid())
+  participantKey   String   @unique @map("participant_key")
+  participantName  String   @map("participant_name")
+  evaluationCount  Int      @map("evaluation_count")
+  overallAverage   Float    @map("overall_average")
+  summaryText      String   @map("summary_text") @db.Text
+  strengthsSummary String   @map("strengths_summary") @db.Text
+  weaknessSummary  String   @map("weakness_summary") @db.Text
+  recommendation   String   @db.Text
+  modelUsed        String?  @map("model_used")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  @@map("panelist_coaching_ai_summaries")
+}

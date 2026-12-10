@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { AppShell } from "@/components/shell/app-shell";
 import { NAV_ITEMS } from "@/lib/constants";
 import { ROLE, canAccessBackoffice, getDefaultDestination, isAdmin } from "@/lib/roles";
+import { hasPanelistAssignmentsForUser } from "@/lib/services/panelist-presentation.service";
 
 export default async function EmployeeLayout({ children }: { children: React.ReactNode }) {
   const session = await getServerSession(authOptions);
@@ -13,6 +14,7 @@ export default async function EmployeeLayout({ children }: { children: React.Rea
   // Hanya redirect user backoffice non-admin (seperti HR_USER) yang tidak memiliki POV karyawan
   if (
     session.user.role !== ROLE.NEW_HIRE &&
+    session.user.role !== ROLE.EMPLOYEE &&
     !isAdmin(session.user.role) &&
     canAccessBackoffice(session.user.role)
   ) {
@@ -52,9 +54,21 @@ export default async function EmployeeLayout({ children }: { children: React.Rea
     redirect("/profile/setup");
   }
 
-  const navItems = profile
+  const isAssignedPanelist = await hasPanelistAssignmentsForUser(
+    session.user.email,
+    session.user.name
+  );
+
+  const baseNavItems = profile
     ? [...NAV_ITEMS.employee]
     : NAV_ITEMS.employee.filter((item) => item.href === "/trainings");
+
+  const navItems = isAssignedPanelist
+    ? [
+        ...baseNavItems,
+        { label: "Penilaian Panelist", href: "/panelist-scoring", icon: "ClipboardList" },
+      ]
+    : baseNavItems;
 
   return (
     <AppShell

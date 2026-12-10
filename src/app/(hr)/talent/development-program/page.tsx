@@ -8,6 +8,10 @@ import { formatDate } from "@/lib/utils";
 import { isTalentRetentionName } from "@/lib/data/talent-retention-list";
 import { getSession } from "@/lib/session";
 import { isSuperAdmin } from "@/lib/roles";
+import {
+  getLeaderSubordinateScope,
+  isSubordinateEmployee,
+} from "@/lib/services/leader-scope.service";
 
 export const metadata = { title: "Development Program - Harmoni" };
 
@@ -52,10 +56,37 @@ export default async function DevelopmentProgramPage({
     getSession(),
   ]);
   const isSuper = isSuperAdmin(session?.user?.role);
-  const { rows, options } = await getDevelopmentProgramPageData(filters);
+  const [{ rows: rawRows, options }, leaderScope] = await Promise.all([
+    getDevelopmentProgramPageData(filters),
+    session?.user ? getLeaderSubordinateScope(session.user) : Promise.resolve(null),
+  ]);
+  const rows =
+    leaderScope?.isLeaderScoped
+      ? rawRows.filter((r) =>
+          isSubordinateEmployee(leaderScope, {
+            name: r.employeeName,
+          })
+        )
+      : rawRows;
+
+  // Group DP rows by employee so 1 employee = 1 row (with stacked DP history on the right)
+  const groupedMap = new Map<string, typeof rows>();
+  for (const row of rows) {
+    const key = row.profileId || row.employeeName.trim().toLowerCase();
+    const list = groupedMap.get(key) ?? [];
+    list.push(row);
+    groupedMap.set(key, list);
+  }
+  const groupedEmployees = Array.from(groupedMap.values()).map((items) => {
+    const sorted = [...items].sort((a, b) => (b.year ?? 0) - (a.year ?? 0));
+    return {
+      lead: sorted[0],
+      items: sorted,
+    };
+  });
 
   // Compute quick summary stats
-  const uniqueEmployees = new Set(rows.map((r) => r.profileId)).size;
+  const uniqueEmployees = groupedEmployees.length;
   const uniquePrograms = new Set(rows.map((r) => r.programName)).size;
   const scores = rows.map((r) => r.finalScore).filter((s): s is number => typeof s === "number" && !isNaN(s));
   const avgScore = scores.length > 0 ? (scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(1) : "-";
@@ -136,11 +167,13 @@ export default async function DevelopmentProgramPage({
         {/* Compact High-Density Table */}
         <div className="space-y-2">
         <div className="flex items-center justify-between text-xs text-muted-foreground px-1">
-          <span>Menampilkan <strong>{rows.length}</strong> catatan program pengembangan</span>
-          <span className="text-[11px] text-slate-400">Format tabel disesuaikan untuk tampilan tanpa scroll horizontal</span>
+          <span>
+            Menampilkan <strong>{groupedEmployees.length}</strong> karyawan ({rows.length} catatan program pengembangan)
+          </span>
+          <span className="text-[11px] text-slate-400">1 baris per karyawan · riwayat multi-DP tersusun ke bawah</span>
         </div>
 
-        {rows.length === 0 ? (
+        {groupedEmployees.length === 0 ? (
           <EmptyState message="Tidak ada data program pengembangan yang cocok dengan filter yang dipilih." />
         ) : (
           <TableShell>
@@ -150,118 +183,160 @@ export default async function DevelopmentProgramPage({
                   <th className="px-3 py-2.5 w-10 text-center text-slate-400">No</th>
                   <th className="px-3 py-2.5">Karyawan &amp; Posisi</th>
                   <th className="px-3 py-2.5">Departemen &amp; Divisi</th>
-                  <th className="px-3 py-2.5">Program &amp; Batch</th>
-                  <th className="px-3 py-2.5 text-center">Tahun DP</th>
-                  <th className="px-3 py-2.5 text-center">Hasil &amp; Skor</th>
                   <th className="px-3 py-2.5 text-center">Tahun Join</th>
                   <th className="px-3 py-2.5 text-right whitespace-nowrap">Promosi Terakhir</th>
                   <th className="px-3 py-2.5 text-right whitespace-nowrap">Masa di Posisi</th>
+                  <th className="px-3 py-2.5 border-l border-slate-200/80">Program &amp; Batch</th>
+                  <th className="px-3 py-2.5 text-center">Tahun DP</th>
+                  <th className="px-3 py-2.5 text-center">Hasil &amp; Skor</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 bg-white">
-                {rows.map((row, index) => (
-                  <tr
-                    key={`${row.profileId}-${row.programName}-${row.year ?? "no-year"}-${row.programBatch ?? "no-batch"}-${index}`}
-                    className="hover:bg-slate-50/80 transition-colors"
-                  >
-                    {/* No */}
-                    <td className="px-3 py-2.5 text-center text-slate-400 font-mono text-[11px]">
-                      {index + 1}
-                    </td>
+              <tbody className="bg-white">
+                {groupedEmployees.map(({ lead, items }, groupIndex) =>
+                  items.map((row, subIndex) => {
+                    const isFirst = subIndex === 0;
+                    const isLast = subIndex === items.length - 1;
+                    return (
+                      <tr
+                        key={`${lead.profileId}-${row.programName}-${row.year ?? "no-year"}-${row.programBatch ?? "no-batch"}-${subIndex}`}
+                        className={`hover:bg-slate-50/80 transition-colors ${
+                          isLast ? "border-b border-slate-200" : "border-b border-slate-100"
+                        }`}
+                      >
+                        {isFirst && (
+                          <>
+                            {/* No */}
+                            <td
+                              rowSpan={items.length}
+                              className="px-3 py-2.5 text-center align-top text-slate-400 font-mono text-[11px] border-b border-slate-200"
+                            >
+                              {groupIndex + 1}
+                            </td>
 
-                    {/* Employee & Current Position (Combined for compactness) */}
-                    <td className="px-3 py-2.5">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <Link
-                          href={`/admin/employee-management/${row.profileId}`}
-                          className="font-semibold text-slate-900 hover:text-emerald-700 hover:underline"
-                        >
-                          {row.employeeName}
-                        </Link>
-                        {isSuper && isTalentRetentionName(row.employeeName) && (
-                          <Badge variant="outline" className="bg-amber-50 text-amber-800 border-amber-300 text-[9px] font-bold px-1.5 py-0">
-                            👑 Talent
-                          </Badge>
+                            {/* Employee & Current Position */}
+                            <td
+                              rowSpan={items.length}
+                              className="px-3 py-2.5 align-top border-b border-slate-200"
+                            >
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <Link
+                                  href={`/admin/employee-management/${lead.profileId}`}
+                                  className="font-semibold text-slate-900 hover:text-emerald-700 hover:underline"
+                                >
+                                  {lead.employeeName}
+                                </Link>
+                                {items.length > 1 && (
+                                  <span className="rounded-full bg-purple-50 border border-purple-200 px-1.5 py-0 text-[9.5px] font-bold text-purple-700">
+                                    {items.length} DP
+                                  </span>
+                                )}
+                                {isSuper && isTalentRetentionName(lead.employeeName) && (
+                                  <Badge variant="outline" className="bg-amber-50 text-amber-800 border-amber-300 text-[9px] font-bold px-1.5 py-0">
+                                    👑 Talent
+                                  </Badge>
+                                )}
+                              </div>
+                              <div className="text-[11px] text-slate-500 line-clamp-1" title={lead.currentPosition}>
+                                {lead.currentPosition}
+                              </div>
+                            </td>
+
+                            {/* Department & Division */}
+                            <td
+                              rowSpan={items.length}
+                              className="px-3 py-2.5 align-top border-b border-slate-200"
+                            >
+                              <div className="font-medium text-slate-800 line-clamp-1" title={lead.department}>
+                                {lead.department}
+                              </div>
+                              <div className="text-[10px] text-slate-400 line-clamp-1" title={`${lead.division} · ${lead.directorate}`}>
+                                {lead.division}
+                              </div>
+                            </td>
+
+                            {/* Join Year */}
+                            <td
+                              rowSpan={items.length}
+                              className="px-3 py-2.5 text-center align-top whitespace-nowrap font-mono text-[11px] text-slate-700 border-b border-slate-200"
+                            >
+                              {lead.joinYear ? (
+                                <span className="inline-flex items-center rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-700 font-medium">
+                                  {lead.joinYear}
+                                </span>
+                              ) : (
+                                <span className="text-slate-400">-</span>
+                              )}
+                            </td>
+
+                            {/* Last Promotion Date */}
+                            <td
+                              rowSpan={items.length}
+                              className="px-3 py-2.5 text-right align-top whitespace-nowrap text-[11px] text-slate-600 border-b border-slate-200"
+                            >
+                              {formatDate(lead.lastPromotionDate)}
+                            </td>
+
+                            {/* Time in Current Position */}
+                            <td
+                              rowSpan={items.length}
+                              className="px-3 py-2.5 text-right align-top whitespace-nowrap text-[11px] font-medium text-slate-700 border-b border-slate-200"
+                            >
+                              {lead.timeInCurrentPosition ?? "-"}
+                            </td>
+                          </>
                         )}
-                      </div>
-                      <div className="text-[11px] text-slate-500 line-clamp-1" title={row.currentPosition}>
-                        {row.currentPosition}
-                      </div>
-                    </td>
 
-                    {/* Department & Division */}
-                    <td className="px-3 py-2.5">
-                      <div className="font-medium text-slate-800 line-clamp-1" title={row.department}>
-                        {row.department}
-                      </div>
-                      <div className="text-[10px] text-slate-400 line-clamp-1" title={`${row.division} · ${row.directorate}`}>
-                        {row.division}
-                      </div>
-                    </td>
+                        {/* Program & Batch (Stacked per DP) */}
+                        <td className="px-3 py-2.5 border-l border-slate-200/80">
+                          <div className="flex items-center gap-1.5">
+                            {items.length > 1 && (
+                              <span className="text-[10px] font-bold text-slate-400 font-mono">
+                                #{subIndex + 1}
+                              </span>
+                            )}
+                            <span className="font-medium text-slate-900 line-clamp-1" title={row.programName}>
+                              {row.programName}
+                            </span>
+                          </div>
+                          <div className="text-[10px] text-slate-500 mt-0.5">
+                            {row.programBatch ? (
+                              <span className="rounded bg-slate-100 px-1.5 py-0.5 font-medium text-slate-600">
+                                Batch {row.programBatch}
+                              </span>
+                            ) : (
+                              <span className="text-slate-400">-</span>
+                            )}
+                          </div>
+                        </td>
 
-                    {/* Program & Batch */}
-                    <td className="px-3 py-2.5">
-                      <div className="font-medium text-slate-900 line-clamp-1" title={row.programName}>
-                        {row.programName}
-                      </div>
-                      <div className="text-[10px] text-slate-500">
-                        {row.programBatch ? (
-                          <span className="rounded bg-slate-100 px-1.5 py-0.5 font-medium text-slate-600">
-                            Batch {row.programBatch}
-                          </span>
-                        ) : (
-                          <span className="text-slate-400">-</span>
-                        )}
-                      </div>
-                    </td>
+                        {/* Year of DP */}
+                        <td className="px-3 py-2.5 text-center whitespace-nowrap">
+                          {row.year ? (
+                            <span className="inline-flex items-center rounded-md bg-purple-50 px-2 py-0.5 text-[11px] font-semibold text-purple-700 border border-purple-200">
+                              {row.year}
+                            </span>
+                          ) : (
+                            <span className="text-slate-400">-</span>
+                          )}
+                        </td>
 
-                    {/* Year of DP */}
-                    <td className="px-3 py-2.5 text-center whitespace-nowrap">
-                      {row.year ? (
-                        <span className="inline-flex items-center rounded-md bg-purple-50 px-2 py-0.5 text-[11px] font-semibold text-purple-700 border border-purple-200">
-                          {row.year}
-                        </span>
-                      ) : (
-                        <span className="text-slate-400">-</span>
-                      )}
-                    </td>
-
-                    {/* Score & Rating */}
-                    <td className="px-3 py-2.5 text-center whitespace-nowrap">
-                      <div className="flex flex-col items-center gap-0.5">
-                        {row.finalScore !== null && row.finalScore !== undefined ? (
-                          <span className="font-bold text-slate-900 text-xs">
-                            {row.finalScore}
-                          </span>
-                        ) : (
-                          <span className="text-slate-400 text-[11px]">-</span>
-                        )}
-                        {getRatingBadge(row.finalRating)}
-                      </div>
-                    </td>
-
-                    {/* Join Year */}
-                    <td className="px-3 py-2.5 text-center whitespace-nowrap font-mono text-[11px] text-slate-700">
-                      {row.joinYear ? (
-                        <span className="inline-flex items-center rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-700 font-medium">
-                          {row.joinYear}
-                        </span>
-                      ) : (
-                        <span className="text-slate-400">-</span>
-                      )}
-                    </td>
-
-                    {/* Last Promotion Date */}
-                    <td className="px-3 py-2.5 text-right whitespace-nowrap text-[11px] text-slate-600">
-                      {formatDate(row.lastPromotionDate)}
-                    </td>
-
-                    {/* Time in Current Position */}
-                    <td className="px-3 py-2.5 text-right whitespace-nowrap text-[11px] font-medium text-slate-700">
-                      {row.timeInCurrentPosition ?? "-"}
-                    </td>
-                  </tr>
-                ))}
+                        {/* Score & Rating */}
+                        <td className="px-3 py-2.5 text-center whitespace-nowrap">
+                          <div className="flex flex-col items-center gap-0.5">
+                            {row.finalScore !== null && row.finalScore !== undefined ? (
+                              <span className="font-bold text-slate-900 text-xs">
+                                {row.finalScore}
+                              </span>
+                            ) : (
+                              <span className="text-slate-400 text-[11px]">-</span>
+                            )}
+                            {getRatingBadge(row.finalRating)}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
               </tbody>
             </table>
           </TableShell>

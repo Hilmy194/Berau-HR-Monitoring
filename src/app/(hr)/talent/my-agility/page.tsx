@@ -1,6 +1,13 @@
 import { Compass, Database, Users, UsersRound } from "lucide-react";
 import { requireMyAgilityAccess } from "@/lib/session";
-import { listMyAgilityMonitoringData } from "@/lib/services/my-agility.service";
+import {
+  getLeaderSubordinateScope,
+  isSubordinateEmployee,
+} from "@/lib/services/leader-scope.service";
+import {
+  listMyAgilityMonitoringData,
+  type MyAgilityMonitoringData,
+} from "@/lib/services/my-agility.service";
 import { MyAgilityDirectory } from "@/components/talent/my-agility-directory";
 
 export const metadata = {
@@ -10,8 +17,66 @@ export const metadata = {
 };
 
 export default async function MyAgilityPage() {
-  await requireMyAgilityAccess();
-  const data = await listMyAgilityMonitoringData(2026);
+  const session = await requireMyAgilityAccess();
+  const [rawData, leaderScope] = await Promise.all([
+    listMyAgilityMonitoringData(2026),
+    getLeaderSubordinateScope(session.user),
+  ]);
+
+  let data: MyAgilityMonitoringData = rawData;
+  if (leaderScope.isLeaderScoped) {
+    const scopedSubs = rawData.subordinates.filter((s) =>
+      isSubordinateEmployee(leaderScope, { nik: s.personnelNumber, name: s.name })
+    );
+    const scopedSups = rawData.supervisors
+      .map((sup) => {
+        const subs = sup.subordinates.filter((s) =>
+          isSubordinateEmployee(leaderScope, { nik: s.personnelNumber, name: s.name })
+        );
+        if (subs.length === 0) return null;
+        const aspFilled = subs.filter((s) => s.isAspirationFilled).length;
+        const revFilled = subs.filter((s) => s.isSupervisorReviewFilled).length;
+        const revRate = Math.round((revFilled / subs.length) * 100);
+        const aspRate = Math.round((aspFilled / subs.length) * 100);
+        const status: "Completed" | "In Progress" | "Not Started" =
+          revFilled === subs.length ? "Completed" : revFilled > 0 ? "In Progress" : "Not Started";
+        return {
+          ...sup,
+          totalSubordinates: subs.length,
+          subordinatesAspirationFilledCount: aspFilled,
+          subordinatesReviewedCount: revFilled,
+          reviewCompletionRate: revRate,
+          aspirationCompletionRate: aspRate,
+          status,
+          subordinates: subs,
+        };
+      })
+      .filter((sup): sup is NonNullable<typeof sup> => sup !== null);
+
+    const empTotal = scopedSubs.length;
+    const empFilled = scopedSubs.filter((s) => s.isAspirationFilled).length;
+    const supTotal = scopedSups.length;
+    const supCompleted = scopedSups.filter((s) => s.status === "Completed").length;
+    const supInProgress = scopedSups.filter((s) => s.status === "In Progress").length;
+    const supNotStarted = scopedSups.filter((s) => s.status === "Not Started").length;
+
+    data = {
+      year: rawData.year,
+      kpi: {
+        totalEmployees: empTotal,
+        employeeFilledCount: empFilled,
+        employeePendingCount: Math.max(0, empTotal - empFilled),
+        employeeFilledRate: empTotal > 0 ? Math.round((empFilled / empTotal) * 100) : 0,
+        totalSupervisors: supTotal,
+        supervisorCompletedCount: supCompleted,
+        supervisorInProgressCount: supInProgress,
+        supervisorNotStartedCount: supNotStarted,
+        supervisorCompletedRate: supTotal > 0 ? Math.round((supCompleted / supTotal) * 100) : 0,
+      },
+      subordinates: scopedSubs,
+      supervisors: scopedSups,
+    };
+  }
 
   return (
     <div className="space-y-6 pb-10">

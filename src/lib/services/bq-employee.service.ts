@@ -475,7 +475,7 @@ export async function getBigQueryEmployeeProfile(personnelNumber: string) {
         ...(candidate.email ? [{ user: { email: candidate.email } }] : []),
       ],
     },
-    select: { phone: true, photoUrl: true },
+    select: { phone: true, photoUrl: true, birthDate: true },
   });
 
   return {
@@ -483,6 +483,7 @@ export async function getBigQueryEmployeeProfile(personnelNumber: string) {
     user: { name: candidate.name, email: candidate.email },
     photoUrl: userProfile?.photoUrl ?? candidate.photoUrl,
     nik: candidate.nik,
+    birthDate: candidate.birthDate ?? userProfile?.birthDate ?? null,
     phone: candidate.phone ?? userProfile?.phone ?? null,
     cvUrl: null,
     department: candidate.department,

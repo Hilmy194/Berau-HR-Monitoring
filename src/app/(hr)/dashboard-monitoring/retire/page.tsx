@@ -2,6 +2,7 @@ import { Hourglass, AlertTriangle, Clock4, CheckCircle2, UserCheck } from "lucid
 import { redirect } from "next/navigation";
 import { requireAuth } from "@/lib/session";
 import { isRoutePermitted } from "@/lib/menu-catalogue";
+import { getLeaderSubordinateScope } from "@/lib/services/leader-scope.service";
 import { ModuleHero } from "@/components/admin/hr-module-ui";
 import { Card, CardContent } from "@/components/ui/card";
 import { getRetirementDashboardMetrics } from "@/lib/services/dashboard-analytics.service";
@@ -17,7 +18,8 @@ export default async function DashboardMonitoringRetirePage() {
     redirect("/admin");
   }
 
-  const data = await getRetirementDashboardMetrics();
+  const leaderScope = await getLeaderSubordinateScope(session.user);
+  const data = await getRetirementDashboardMetrics(leaderScope);
 
   return (
     <div className="space-y-6">

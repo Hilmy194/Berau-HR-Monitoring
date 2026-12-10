@@ -1,6 +1,10 @@
 import { Database, LayoutGrid, Sparkles, Trophy, UsersRound } from "lucide-react";
 import { requireTalentPoolAccess } from "@/lib/session";
 import { listTalentPoolCandidates } from "@/lib/services/talent-pool.service";
+import {
+  getLeaderSubordinateScope,
+  isSubordinateEmployee,
+} from "@/lib/services/leader-scope.service";
 import { TalentPoolDirectory } from "@/components/talent/talent-pool-directory";
 
 export const metadata = {
@@ -10,8 +14,18 @@ export const metadata = {
 };
 
 export default async function TalentPoolPage() {
-  await requireTalentPoolAccess();
-  const data = await listTalentPoolCandidates(2026);
+  const session = await requireTalentPoolAccess();
+  const [data, leaderScope] = await Promise.all([
+    listTalentPoolCandidates(2026),
+    getLeaderSubordinateScope(session.user),
+  ]);
+  if (leaderScope.isLeaderScoped) {
+    data.candidates = data.candidates.filter((c) =>
+      isSubordinateEmployee(leaderScope, {
+        name: c.name,
+      })
+    );
+  }
 
   return (
     <div className="space-y-6 pb-10">

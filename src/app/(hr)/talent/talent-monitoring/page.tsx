@@ -1,13 +1,28 @@
 import { Database, ShieldCheck, UsersRound } from "lucide-react";
 import { requireTalentMonitoringAccess } from "@/lib/session";
 import { listTalentMonitoringEmployees } from "@/lib/services/talent-monitoring.service";
+import {
+  getLeaderSubordinateScope,
+  isSubordinateEmployee,
+} from "@/lib/services/leader-scope.service";
 import { TalentMonitoringDirectory } from "@/components/admin/talent-monitoring-directory";
 
 export const metadata = { title: "Talent Monitoring (Retention) - Harmoni" };
 
 export default async function TalentMonitoringPage() {
-  await requireTalentMonitoringAccess();
-  const employees = await listTalentMonitoringEmployees();
+  const session = await requireTalentMonitoringAccess();
+  const [rawEmployees, leaderScope] = await Promise.all([
+    listTalentMonitoringEmployees(),
+    getLeaderSubordinateScope(session.user),
+  ]);
+  const employees = leaderScope.isLeaderScoped
+    ? rawEmployees.filter((e) =>
+        isSubordinateEmployee(leaderScope, {
+          nik: e.nik ?? e.employeeId,
+          name: e.name,
+        })
+      )
+    : rawEmployees;
 
   return (
     <div className="space-y-6 pb-8">

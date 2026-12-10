@@ -1,14 +1,16 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import {
   AlertTriangle,
   ArrowLeft,
   Briefcase,
   Building2,
+  Cake,
   CalendarDays,
   CheckCircle2,
   Compass,
   FileText,
+  Hash,
   Mail,
   MapPin,
   MessageSquareQuote,
@@ -18,7 +20,12 @@ import {
   TrendingUp,
   UserRound,
 } from "lucide-react";
-import { requireAdmin } from "@/lib/session";
+import { requireAdminOrManager } from "@/lib/session";
+import { ROLE } from "@/lib/roles";
+import {
+  getLeaderSubordinateScope,
+  isSubordinateEmployee,
+} from "@/lib/services/leader-scope.service";
 import { prisma } from "@/lib/prisma";
 import { getBigQueryEmployeeProfile } from "@/lib/services/bq-employee.service";
 import { getLatestTalentAiAnalysisForEmployee } from "@/lib/services/talent-ai.service";
@@ -38,6 +45,7 @@ import {
 } from "@/lib/services/od-talent-matching.service";
 import { checkEmployeeMandatoryCertifications } from "@/lib/services/certification-compliance.service";
 import { getJobDescriptionForPosition } from "@/lib/services/organization-development.service";
+import { listPresentationResultsForParticipant } from "@/lib/services/panelist-presentation.service";
 import {
   EmployeeCardPdfButton,
   type EmployeeCardPdfData,
@@ -46,22 +54,34 @@ import {
 export const metadata = { title: "Talent Card - Harmoni" };
 
 export default async function EmployeeTalentPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireAdmin();
+  const session = await requireAdminOrManager();
   const { id } = await params;
-  const [profile, storedCurrentGap] = await Promise.all([
+  const [profile, storedCurrentGap, leaderScope] = await Promise.all([
     getBigQueryEmployeeProfile(id),
     getLatestTalentAiAnalysisForEmployee({ analysisType: "SKILL_GAP", employeeId: id }),
+    getLeaderSubordinateScope(session.user),
   ]);
 
   if (!profile) notFound();
 
-  const [odSkillGap, positionJobDesc] = await Promise.all([
+  if (
+    leaderScope.isLeaderScoped &&
+    !isSubordinateEmployee(leaderScope, { nik: id, name: profile.user?.name })
+  ) {
+    redirect("/admin/employee-management");
+  }
+
+  const [odSkillGap, positionJobDesc, presentationResults] = await Promise.all([
     getEmployeeOdSkillGap({
       employeeCode: id,
       employeeName: profile.user?.name,
       positionName: profile.position,
     }),
     getJobDescriptionForPosition(profile.position),
+    listPresentationResultsForParticipant({
+      nik: id,
+      name: profile.user?.name,
+    }).catch(() => []),
   ]);
 
   const currentYear = new Date().getFullYear();
@@ -113,6 +133,7 @@ export default async function EmployeeTalentPage({ params }: { params: Promise<{
   }
 
   const currentPositionDuration = talent.currentPositionDuration;
+  const ageLabel = calculateAgeLabel(profile.birthDate);
   const lastPromotionLabel = talent.lastPromotionDate ? formatDate(talent.lastPromotionDate) : "Belum diisi";
   const education = talent.education;
   const allCertifications = certificationListFor(talent);
@@ -136,6 +157,9 @@ export default async function EmployeeTalentPage({ params }: { params: Promise<{
   const pdfData: EmployeeCardPdfData = {
     name: profile.user.name ?? profile.nik ?? id,
     nik: profile.nik ?? id,
+    age: ageLabel,
+    photoUrl: profile.photoUrl ?? null,
+    jobDescription: positionJobDesc?.jobDescription ?? null,
     email: profile.user.email || "Belum diisi",
     phone: profile.phone ?? "Belum diisi",
     position: profile.position ?? "Belum diisi",
@@ -226,6 +250,24 @@ export default async function EmployeeTalentPage({ params }: { params: Promise<{
           idpTen: currentGapInsight.idpPlan.ten,
         }
       : null,
+    presentationResults: presentationResults.map((pres) => ({
+      presentationType: pres.presentationType,
+      presentationDate: pres.presentationDate,
+      title: pres.title,
+      decision: pres.finalResult || pres.majorityConclusion,
+      overallAverage: pres.overallAverage,
+      dimensionAverages: pres.dimensionAverages.map((d) => ({
+        title: d.title,
+        average: d.average,
+      })),
+      aiSummary: pres.aiSummary
+        ? {
+            overallSummary: pres.aiSummary.overallSummary,
+            strengthsSummary: pres.aiSummary.strengthsSummary,
+            weaknessSummary: pres.aiSummary.weaknessSummary,
+          }
+        : null,
+    })),
   };
 
   return (
@@ -271,18 +313,40 @@ export default async function EmployeeTalentPage({ params }: { params: Promise<{
                   </div>
                 </div>
 
-                <div className="mt-4 space-y-2.5 text-sm">
-                  <DataRow icon={Briefcase} label="Current Position" value={profile.position ?? "Belum diisi"} />
-                  <DataRow icon={CalendarDays} label="Current Position Duration" value={currentPositionDuration ?? "Belum diisi"} />
-                  <DataRow icon={Briefcase} label="Job Level" value={show(talent.jobLevel)} />
-                  <DataRow icon={Building2} label="Business Unit" value={talent.businessUnit ?? "BERAU COAL"} />
-                  <DataRow icon={Building2} label="Department" value={profile.department ?? "Belum diisi"} />
-                  <DataRow icon={CalendarDays} label="Join Date" value={formatDate(profile.joinDate)} />
-                  <DataRow icon={CalendarDays} label="Last Promotion" value={lastPromotionLabel} />
-                  <DataRow icon={UserRound} label="Supervisor" value={profile.supervisorName ?? "Belum diisi"} />
-                  <DataRow icon={MapPin} label="Work Location" value={talent.workLocation ?? "Belum diisi"} />
-                  <DataRow icon={Phone} label="Phone" value={profile.phone ?? "Belum diisi"} />
-                  <DataRow icon={Mail} label="Email" value={profile.user.email ?? "Belum diisi"} />
+                <div className="mt-4 space-y-4 text-sm">
+                  {/* 1. Identitas & Kontak */}
+                  <div className="space-y-2 border-t border-slate-200/80 pt-3">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      Identitas &amp; Kontak
+                    </p>
+                    <DataRow icon={Hash} label="NPK" value={profile.nik ?? id} />
+                    <DataRow icon={Cake} label="Usia" value={ageLabel} />
+                    <DataRow icon={Mail} label="Email" value={profile.user.email ?? "Belum diisi"} />
+                    <DataRow icon={Phone} label="Phone" value={profile.phone ?? "Belum diisi"} />
+                  </div>
+
+                  {/* 2. Posisi & Organisasi */}
+                  <div className="space-y-2 border-t border-slate-200/80 pt-3">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      Posisi &amp; Organisasi
+                    </p>
+                    <DataRow icon={Briefcase} label="Current Position" value={profile.position ?? "Belum diisi"} />
+                    <DataRow icon={Briefcase} label="Job Level" value={show(talent.jobLevel)} />
+                    <DataRow icon={Building2} label="Business Unit" value={talent.businessUnit ?? "BERAU COAL"} />
+                    <DataRow icon={Building2} label="Department" value={profile.department ?? "Belum diisi"} />
+                    <DataRow icon={UserRound} label="Supervisor" value={profile.supervisorName ?? "Belum diisi"} />
+                    <DataRow icon={MapPin} label="Work Location" value={talent.workLocation ?? "Belum diisi"} />
+                  </div>
+
+                  {/* 3. Riwayat Tanggal & Masa Jabatan */}
+                  <div className="space-y-2 border-t border-slate-200/80 pt-3">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      Riwayat Tanggal &amp; Masa Jabatan
+                    </p>
+                    <DataRow icon={CalendarDays} label="Join Date" value={formatDate(profile.joinDate)} />
+                    <DataRow icon={CalendarDays} label="Last Promotion" value={lastPromotionLabel} />
+                    <DataRow icon={CalendarDays} label="Current Position Duration" value={currentPositionDuration ?? "Belum diisi"} />
+                  </div>
                 </div>
               </Panel>
 
@@ -967,6 +1031,129 @@ export default async function EmployeeTalentPage({ params }: { params: Promise<{
                   </div>
                 ) : (
                   <p className="text-sm font-medium text-slate-500">Belum ada AI Insight dari Current Gap.</p>
+                )}
+              </Panel>
+
+              {/* 7. Hasil Penilaian Presentasi */}
+              <Panel title="Hasil Penilaian Presentasi" period="Evaluasi Panelis & AI Summary">
+                {presentationResults.length > 0 ? (
+                  <div className="space-y-4">
+                    {presentationResults.map((pres) => {
+                      const decision = pres.finalResult || pres.majorityConclusion;
+                      const isPassed = decision.toLowerCase().includes("lolos") && !decision.toLowerCase().includes("tidak");
+                      const isFailed = decision.toLowerCase().includes("tidak lolos");
+                      const badgeCls = isPassed
+                        ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                        : isFailed
+                        ? "border-rose-200 bg-rose-50 text-rose-800"
+                        : "border-amber-200 bg-amber-50 text-amber-800";
+
+                      return (
+                        <div
+                          key={pres.id}
+                          className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 space-y-3.5"
+                        >
+                          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200/80 pb-3">
+                            <div>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="rounded-md border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] font-bold text-blue-800">
+                                  {pres.presentationType}
+                                </span>
+                                <span className={`rounded-md border px-2 py-0.5 text-[11px] font-bold ${badgeCls}`}>
+                                  {decision}
+                                </span>
+                                <span className="text-xs font-medium text-slate-500">
+                                  {pres.presentationDate}
+                                  {pres.presentationTime ? ` · ${pres.presentationTime}` : ""}
+                                  {pres.location ? ` · ${pres.location}` : ""}
+                                </span>
+                              </div>
+                              {pres.title && (
+                                <p className="mt-1.5 text-sm font-bold text-slate-900">{pres.title}</p>
+                              )}
+                              <p className="mt-0.5 text-[11px] text-slate-500">
+                                Panelis Menilai: {pres.submittedCount} / {pres.assignedCount || pres.submittedCount}
+                              </p>
+                            </div>
+
+                            <div className="flex items-center gap-3">
+                              <div className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-center">
+                                <p className="text-[10px] font-semibold uppercase text-slate-500">Rata-rata</p>
+                                <p className="text-lg font-bold text-emerald-700">
+                                  {pres.overallAverage.toFixed(2)}{" "}
+                                  <span className="text-[11px] font-normal text-slate-500">/ 4.00</span>
+                                </p>
+                              </div>
+                              <Link
+                                href={`/panelist-presentation/${pres.id}`}
+                                className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                              >
+                                Detail Summary →
+                              </Link>
+                            </div>
+                          </div>
+
+                          {/* 5 Kategori Skor */}
+                          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+                            {pres.dimensionAverages.map((dim) => {
+                              const barColor =
+                                dim.average >= 3.25
+                                  ? "bg-emerald-600"
+                                  : dim.average >= 2.75
+                                  ? "bg-blue-600"
+                                  : dim.average >= 2.0
+                                  ? "bg-amber-500"
+                                  : "bg-rose-600";
+                              return (
+                                <div key={dim.id} className="flex h-full flex-col justify-between rounded-lg border border-slate-200 bg-white p-2.5 gap-2">
+                                  <p className="text-[11px] font-semibold text-slate-700 line-clamp-2">{dim.title}</p>
+                                  <div className="mt-auto space-y-1.5">
+                                    <p className="text-sm font-bold text-slate-900">
+                                      {dim.average.toFixed(2)} <span className="text-[10px] font-normal text-slate-400">/ 4.00</span>
+                                    </p>
+                                    <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+                                      <div
+                                        className={`h-full rounded-full ${barColor}`}
+                                        style={{ width: `${Math.min(100, (dim.average / 4) * 100)}%` }}
+                                      />
+                                    </div>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+
+                          {/* AI Summary Highlights */}
+                          {pres.aiSummary && (
+                            <div className="grid gap-2.5 md:grid-cols-3 pt-1">
+                              <div className="rounded-lg border border-violet-200 bg-white p-3">
+                                <p className="text-[10.5px] font-bold uppercase text-violet-700">Ringkasan Akhir AI</p>
+                                <p className="mt-1 whitespace-pre-line text-xs leading-relaxed text-slate-700">
+                                  {pres.aiSummary.overallSummary}
+                                </p>
+                              </div>
+                              <div className="rounded-lg border border-emerald-200 bg-white p-3">
+                                <p className="text-[10.5px] font-bold uppercase text-emerald-700">Kekuatan Utama</p>
+                                <p className="mt-1 whitespace-pre-line text-xs leading-relaxed text-slate-700">
+                                  {pres.aiSummary.strengthsSummary}
+                                </p>
+                              </div>
+                              <div className="rounded-lg border border-amber-200 bg-white p-3">
+                                <p className="text-[10.5px] font-bold uppercase text-amber-700">Area Pengembangan</p>
+                                <p className="mt-1 whitespace-pre-line text-xs leading-relaxed text-slate-700">
+                                  {pres.aiSummary.weaknessSummary}
+                                </p>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p className="text-sm font-medium text-slate-500">
+                    Belum ada riwayat penilaian presentasi untuk karyawan ini.
+                  </p>
                 )}
               </Panel>
             </div>
@@ -1899,4 +2086,21 @@ function formatCurrentGapInsight(
     },
     notes,
   };
+}
+
+function calculateAgeLabel(birthDate: Date | string | null | undefined): string {
+  if (!birthDate) return "Belum diisi";
+  const birth = new Date(birthDate);
+  if (Number.isNaN(birth.getTime()) || birth.getUTCFullYear() <= 1900) return "Belum diisi";
+
+  const today = new Date();
+  if (birth > today) return "Belum diisi";
+
+  let age = today.getFullYear() - birth.getFullYear();
+  const hasBirthdayPassed =
+    today.getMonth() > birth.getMonth() ||
+    (today.getMonth() === birth.getMonth() && today.getDate() >= birth.getDate());
+  if (!hasBirthdayPassed) age -= 1;
+
+  return `${Math.max(0, age)} tahun`;
 }

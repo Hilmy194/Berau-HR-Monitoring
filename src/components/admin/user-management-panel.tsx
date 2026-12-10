@@ -142,24 +142,26 @@ export function UserManagementPanel({ initialUsers }: { initialUsers: UserItem[]
     setFormData({
       name: "",
       email: "",
-      role: ROLE.HR_USER,
-      allowedRoutes: getDefaultRoutesForRole(ROLE.HR_USER),
+      role: ROLE.HR_ADMIN,
+      allowedRoutes: getDefaultRoutesForRole(ROLE.HR_ADMIN),
     });
     setIsFormOpen(true);
   }
 
-  // Open Edit Dialog
+  // Open Edit Dialog (normalize legacy HR_USER -> HR_ADMIN)
   function handleOpenEdit(user: UserItem) {
     setIsEditing(true);
     setEditingUserId(user.id);
+    const normalizedRole =
+      user.role === ROLE.HR_USER ? ROLE.HR_ADMIN : user.role;
     const effectiveRoutes =
       user.allowedRoutes && Array.isArray(user.allowedRoutes)
         ? user.allowedRoutes
-        : getDefaultRoutesForRole(user.role);
+        : getDefaultRoutesForRole(normalizedRole);
     setFormData({
       name: user.name,
       email: user.email,
-      role: user.role,
+      role: normalizedRole,
       allowedRoutes: effectiveRoutes,
     });
     setIsFormOpen(true);
@@ -326,7 +328,10 @@ export function UserManagementPanel({ initialUsers }: { initialUsers: UserItem[]
         u.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
         u.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
         (u.profile?.department && u.profile.department.toLowerCase().includes(searchQuery.toLowerCase()));
-      const matchesRole = roleFilter === "ALL" || u.role === roleFilter;
+      const matchesRole =
+        roleFilter === "ALL" ||
+        u.role === roleFilter ||
+        (roleFilter === ROLE.HR_ADMIN && u.role === ROLE.HR_USER);
       return matchesSearch && matchesRole;
     });
   }, [users, searchQuery, roleFilter]);
@@ -336,9 +341,9 @@ export function UserManagementPanel({ initialUsers }: { initialUsers: UserItem[]
     return {
       total: users.length,
       superAdmin: users.filter((u) => u.role === ROLE.SUPER_ADMIN).length,
-      admin: users.filter((u) => u.role === ROLE.HR_ADMIN).length,
-      manager: users.filter((u) => u.role === ROLE.MANAGER).length,
-      hrUser: users.filter((u) => u.role === ROLE.HR_USER).length,
+      hr: users.filter((u) => u.role === ROLE.HR_ADMIN || u.role === ROLE.HR_USER).length,
+      leader: users.filter((u) => u.role === ROLE.MANAGER).length,
+      employee: users.filter((u) => u.role === ROLE.EMPLOYEE).length,
       newHire: users.filter((u) => u.role === ROLE.NEW_HIRE).length,
     };
   }, [users]);
@@ -381,9 +386,9 @@ export function UserManagementPanel({ initialUsers }: { initialUsers: UserItem[]
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         <MetricCard label="Total Pengguna" value={stats.total} icon={Users} color="slate" />
         <MetricCard label="Super Admin" value={stats.superAdmin} icon={Shield} color="purple" />
-        <MetricCard label="Admin HR" value={stats.admin} icon={Building} color="blue" />
-        <MetricCard label="Supervisor" value={stats.manager} icon={UserCheck} color="amber" />
-        <MetricCard label="HR Onboarding" value={stats.hrUser} icon={BriefcaseBusiness} color="emerald" />
+        <MetricCard label="HR" value={stats.hr} icon={BriefcaseBusiness} color="blue" />
+        <MetricCard label="Leader" value={stats.leader} icon={UserCheck} color="amber" />
+        <MetricCard label="Karyawan" value={stats.employee} icon={Users} color="emerald" />
         <MetricCard label="New Hire" value={stats.newHire} icon={GraduationCap} color="cyan" />
       </div>
 
@@ -408,9 +413,9 @@ export function UserManagementPanel({ initialUsers }: { initialUsers: UserItem[]
                 <SelectContent>
                   <SelectItem value="ALL">Semua Role</SelectItem>
                   <SelectItem value={ROLE.SUPER_ADMIN}>Super Admin</SelectItem>
-                  <SelectItem value={ROLE.HR_ADMIN}>Admin HR</SelectItem>
-                  <SelectItem value={ROLE.MANAGER}>Supervisor</SelectItem>
-                  <SelectItem value={ROLE.HR_USER}>HR Onboarding</SelectItem>
+                  <SelectItem value={ROLE.HR_ADMIN}>HR</SelectItem>
+                  <SelectItem value={ROLE.MANAGER}>Leader</SelectItem>
+                  <SelectItem value={ROLE.EMPLOYEE}>Karyawan</SelectItem>
                   <SelectItem value={ROLE.NEW_HIRE}>New Hire</SelectItem>
                 </SelectContent>
               </Select>
@@ -599,7 +604,11 @@ export function UserManagementPanel({ initialUsers }: { initialUsers: UserItem[]
                     setFormData((prev) => ({
                       ...prev,
                       role: val,
-                      allowedRoutes: !isEditing ? getDefaultRoutesForRole(val) : prev.allowedRoutes,
+                      allowedRoutes: !isEditing
+                        ? getDefaultRoutesForRole(val)
+                        : val === ROLE.MANAGER
+                        ? Array.from(new Set([...prev.allowedRoutes, ...getDefaultRoutesForRole(ROLE.MANAGER)]))
+                        : prev.allowedRoutes,
                     }))
                   }
                 >
@@ -611,16 +620,16 @@ export function UserManagementPanel({ initialUsers }: { initialUsers: UserItem[]
                       👑 Super Admin (Akses Penuh Seluruh Sistem)
                     </SelectItem>
                     <SelectItem value={ROLE.HR_ADMIN}>
-                      🏢 Admin HR (Pengembangan Organisasi, Talent, Learning, Retire)
+                      🏢 HR (Akses Workspace HR &amp; Karyawan sesuai Menu)
                     </SelectItem>
                     <SelectItem value={ROLE.MANAGER}>
-                      👨‍💼 Supervisor (Evaluasi &amp; Review Tim)
+                      👨‍💼 Leader (Otomatis OD, Talent &amp; Learning Bawahan)
                     </SelectItem>
-                    <SelectItem value={ROLE.HR_USER}>
-                      📋 HR Onboarding (Staff Rekrutmen &amp; Probation)
+                    <SelectItem value={ROLE.EMPLOYEE}>
+                      👤 Karyawan (Portal Karyawan &amp; Panelist)
                     </SelectItem>
                     <SelectItem value={ROLE.NEW_HIRE}>
-                      👤 New Hire (Karyawan Masa Probation)
+                      🎓 New Hire (Karyawan Masa Probation)
                     </SelectItem>
                   </SelectContent>
                 </Select>
@@ -901,24 +910,24 @@ function RoleBadge({ role }: { role: string }) {
       </Badge>
     );
   }
-  if (role === ROLE.HR_ADMIN) {
+  if (role === ROLE.HR_ADMIN || role === ROLE.HR_USER) {
     return (
       <Badge className="bg-blue-100 text-blue-800 border-blue-200 hover:bg-blue-100 text-[10px]">
-        Admin HR
+        HR
       </Badge>
     );
   }
   if (role === ROLE.MANAGER) {
     return (
       <Badge className="bg-amber-100 text-amber-800 border-amber-200 hover:bg-amber-100 text-[10px]">
-        Supervisor
+        Leader
       </Badge>
     );
   }
-  if (role === ROLE.HR_USER) {
+  if (role === ROLE.EMPLOYEE) {
     return (
-      <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200 hover:bg-emerald-100 text-[10px]">
-        HR Onboarding
+      <Badge variant="outline" className="border-slate-300 bg-slate-50 text-slate-700 text-[10px]">
+        Karyawan
       </Badge>
     );
   }

@@ -10,6 +10,12 @@ import {
   listRetirementMonitoring,
   type EmployeeMaster,
 } from "./hr-modules.service";
+import {
+  isSubordinateEmployee,
+  type LeaderSubordinateScope,
+} from "./leader-scope.service";
+import { listPresentationSessions } from "./panelist-presentation.service";
+import { PANELIST_DIMENSIONS } from "@/lib/panelist-coaching-criteria";
 import { listTalentDevelopmentCandidates, type TalentDevelopmentCandidate } from "./talent-development.service";
 import {
   listTalentPoolCandidates,
@@ -57,8 +63,19 @@ export type DemographicsSummary = {
   rows: DemographicsEmployeeRow[];
 };
 
-export async function getDemographicsDashboard(): Promise<DemographicsSummary> {
-  const employees = await listEmployeeMaster();
+export async function getDemographicsDashboard(
+  scope?: LeaderSubordinateScope | null
+): Promise<DemographicsSummary> {
+  const allEmployees = await listEmployeeMaster();
+  const employees = scope?.isLeaderScoped
+    ? allEmployees.filter((emp) =>
+        isSubordinateEmployee(scope, {
+          nik: emp.employeeId,
+          employeeId: emp.profileId,
+          name: emp.name,
+        })
+      )
+    : allEmployees;
   const now = new Date();
 
   const rows: DemographicsEmployeeRow[] = employees.map((emp) => {
@@ -329,14 +346,37 @@ export type TalentDashboardMetrics = {
   topSkillGaps: Array<{ skill: string; candidatesCount: number }>;
 };
 
-export async function getTalentDashboardMetrics(): Promise<TalentDashboardMetrics> {
-  const [candidates, promotions, devPrograms, gaps, talentPoolData] = await Promise.all([
+export async function getTalentDashboardMetrics(
+  scope?: LeaderSubordinateScope | null
+): Promise<TalentDashboardMetrics> {
+  const [rawCandidates, rawPromotions, rawDevPrograms, rawGaps, talentPoolData] = await Promise.all([
     listTalentDevelopmentCandidates(),
     listPromotionEmployees(),
     listDevelopmentProgramEmployees(),
     listSkillGapEmployees(),
     listTalentPoolCandidates(2026).catch(() => null),
   ]);
+
+  const candidates = scope?.isLeaderScoped
+    ? rawCandidates.filter((c) =>
+        isSubordinateEmployee(scope, { nik: c.nik, employeeId: c.id, name: c.name })
+      )
+    : rawCandidates;
+  const promotions = scope?.isLeaderScoped
+    ? rawPromotions.filter((p) =>
+        isSubordinateEmployee(scope, { nik: p.employeeId, name: p.name })
+      )
+    : rawPromotions;
+  const devPrograms = scope?.isLeaderScoped
+    ? rawDevPrograms.filter((d) =>
+        isSubordinateEmployee(scope, { employeeId: d.profileId, name: d.employeeName })
+      )
+    : rawDevPrograms;
+  const gaps = scope?.isLeaderScoped
+    ? rawGaps.filter((g) =>
+        isSubordinateEmployee(scope, { employeeId: g.profileId, name: g.employeeName })
+      )
+    : rawGaps;
 
   // 1. Hitung distribusi 12-Box (Metodologi People Review Harmoni Berau Coal)
   const twelveBoxCounts: Record<number, number> = {
@@ -354,7 +394,19 @@ export async function getTalentDashboardMetrics(): Promise<TalentDashboardMetric
     12: 0,
   };
 
-  if (talentPoolData?.summary?.boxCounts) {
+  if (scope?.isLeaderScoped && talentPoolData?.candidates) {
+    for (const item of talentPoolData.candidates) {
+      if (
+        isSubordinateEmployee(scope, {
+          nik: item.personnelNumber,
+          name: item.name,
+        }) &&
+        item.boxNumber
+      ) {
+        twelveBoxCounts[item.boxNumber] = (twelveBoxCounts[item.boxNumber] || 0) + 1;
+      }
+    }
+  } else if (talentPoolData?.summary?.boxCounts) {
     for (let i = 1; i <= 12; i++) {
       twelveBoxCounts[i] = talentPoolData.summary.boxCounts[i] || 0;
     }
@@ -493,13 +545,46 @@ export type LearningDashboardMetrics = {
   completedCoachingSessions: number;
 };
 
-export async function getLearningDashboardMetrics(): Promise<LearningDashboardMetrics> {
-  const [coachingRecords, learningRecords] = await Promise.all([
-    prisma.coachingRecord.findMany({ select: { id: true, status: true, sessionNumber: true } }),
-    prisma.learningMonitoring.findMany({ select: { id: true, status: true, activityType: true } }),
+export async function getLearningDashboardMetrics(
+  scope?: LeaderSubordinateScope | null
+): Promise<LearningDashboardMetrics> {
+  const [rawCoachingRecords, rawLearningRecords] = await Promise.all([
+    prisma.coachingRecord.findMany({
+      select: {
+        id: true,
+        status: true,
+        sessionNumber: true,
+        profile: { select: { nik: true, user: { select: { name: true } } } },
+      },
+    }),
+    prisma.learningMonitoring.findMany({
+      select: {
+        id: true,
+        status: true,
+        activityType: true,
+        employeePersonnelNumber: true,
+      },
+    }),
   ]);
 
-  const totalMonitored = learningRecords.length || 45;
+  const coachingRecords = scope?.isLeaderScoped
+    ? rawCoachingRecords.filter((r) =>
+        isSubordinateEmployee(scope, {
+          nik: r.profile?.nik,
+          name: r.profile?.user?.name,
+        })
+      )
+    : rawCoachingRecords;
+
+  const learningRecords = scope?.isLeaderScoped
+    ? rawLearningRecords.filter((r) =>
+        isSubordinateEmployee(scope, {
+          nik: r.employeePersonnelNumber,
+        })
+      )
+    : rawLearningRecords;
+
+  const totalMonitored = scope?.isLeaderScoped ? learningRecords.length : (learningRecords.length || 45);
   const statusCounts: Record<string, number> = {
     COMPLETED: 0,
     IN_PROGRESS: 0,
@@ -514,8 +599,8 @@ export async function getLearningDashboardMetrics(): Promise<LearningDashboardMe
     }
   });
 
-  // fallback defaults if records are fresh
-  if (learningRecords.length === 0) {
+  // fallback defaults if records are fresh (HR/non-scoped only)
+  if (learningRecords.length === 0 && !scope?.isLeaderScoped) {
     statusCounts.COMPLETED = 18;
     statusCounts.IN_PROGRESS = 22;
     statusCounts.NOT_STARTED = 5;
@@ -582,8 +667,13 @@ export type RetirementDashboardMetrics = {
   statusDistribution: Array<{ name: string; value: number; fill: string }>;
 };
 
-export async function getRetirementDashboardMetrics(): Promise<RetirementDashboardMetrics> {
-  const rows = await listRetirementMonitoring({ window: "all" });
+export async function getRetirementDashboardMetrics(
+  scope?: LeaderSubordinateScope | null
+): Promise<RetirementDashboardMetrics> {
+  const rawRows = await listRetirementMonitoring({ window: "all" });
+  const rows = scope?.isLeaderScoped
+    ? rawRows.filter((r) => isSubordinateEmployee(scope, { nik: r.employeeId, name: r.name }))
+    : rawRows;
 
   let criticalCount = 0;
   let warningCount = 0;
@@ -628,5 +718,212 @@ export async function getRetirementDashboardMetrics(): Promise<RetirementDashboa
     newNikAssignedCount,
     byYearProjection,
     statusDistribution,
+  };
+}
+
+export interface PresentationDashboardMetrics {
+  totalSessions: number;
+  evaluatedSessions: number;
+  totalSubmittedForms: number;
+  totalAssignedPanelists: number;
+  completionRate: number;
+  overallAverage: number;
+  passRate: number;
+  conclusionDistribution: Array<{ name: string; value: number; fill: string }>;
+  dimensionAverages: Array<{ id: string; title: string; shortTitle: string; average: number }>;
+  typeBreakdown: Array<{ type: string; sessions: number; evaluated: number; averageScore: number }>;
+  departmentBreakdown: Array<{ department: string; sessions: number; evaluated: number; averageScore: number }>;
+  attentionSessions: Array<{
+    id: string;
+    participantName: string;
+    participantDept: string;
+    presentationType: string;
+    presentationDate: string;
+    overallAverage: number;
+    ratingLabel: string;
+    majorityConclusion: string;
+    submittedCount: number;
+    assignedCount: number;
+  }>;
+  pendingPanelists: Array<{
+    panelistName: string;
+    panelistEmail: string | null;
+    pendingCount: number;
+    participants: string[];
+  }>;
+}
+
+export async function getPresentationDashboardMetrics(
+  scope?: LeaderSubordinateScope | null
+): Promise<PresentationDashboardMetrics> {
+  const allSessions = await listPresentationSessions();
+  const sessions = scope?.isLeaderScoped
+    ? allSessions.filter((s) =>
+        isSubordinateEmployee(scope, {
+          nik: s.participantNik,
+          name: s.participantName,
+        })
+      )
+    : allSessions;
+
+  const totalSessions = sessions.length;
+  const evaluatedList = sessions.filter((s) => s.submittedCount > 0);
+  const evaluatedSessions = evaluatedList.length;
+  const totalSubmittedForms = sessions.reduce((sum, s) => sum + s.submittedCount, 0);
+  const totalAssignedPanelists = sessions.reduce((sum, s) => sum + s.assignedCount, 0);
+  const completionRate =
+    totalAssignedPanelists > 0
+      ? Math.round((totalSubmittedForms / totalAssignedPanelists) * 100)
+      : 0;
+
+  const overallAverage =
+    evaluatedSessions > 0
+      ? Number(
+          (
+            evaluatedList.reduce((sum, s) => sum + s.overallAverage, 0) /
+            evaluatedSessions
+          ).toFixed(2)
+        )
+      : 0;
+
+  let passedCount = 0;
+  let needReviewCount = 0;
+  let notPassedCount = 0;
+  let waitingCount = 0;
+
+  for (const s of sessions) {
+    if (s.submittedCount === 0) {
+      waitingCount += 1;
+      continue;
+    }
+    const c = s.majorityConclusion.toLowerCase();
+    if (c.includes("tidak lolos") || c.includes("not passed")) {
+      notPassedCount += 1;
+    } else if (c.includes("mengulang") || c.includes("need review")) {
+      needReviewCount += 1;
+    } else {
+      passedCount += 1;
+    }
+  }
+
+  const passRate =
+    evaluatedSessions > 0 ? Math.round((passedCount / evaluatedSessions) * 100) : 0;
+
+  const conclusionDistribution = [
+    { name: "Lolos (Passed)", value: passedCount, fill: "#10b981" },
+    { name: "Mengulang (Need Review)", value: needReviewCount, fill: "#f59e0b" },
+    { name: "Tidak Lolos (Not Passed)", value: notPassedCount, fill: "#ef4444" },
+    { name: "Menunggu Penilaian", value: waitingCount, fill: "#94a3b8" },
+  ].filter((d) => d.value > 0);
+
+  const dimensionAverages = PANELIST_DIMENSIONS.map((dim) => {
+    const vals = evaluatedList
+      .map((s) => s.dimensionAverages.find((d) => d.id === dim.id)?.average ?? 0)
+      .filter((v) => v > 0);
+    const avg = vals.length
+      ? Number((vals.reduce((sum, v) => sum + v, 0) / vals.length).toFixed(2))
+      : 0;
+    const shortTitle = dim.title.replace(/^\d+\.\s*/, "");
+    return { id: dim.id, title: dim.title, shortTitle, average: avg };
+  });
+
+  const typeMap = new Map<string, { sessions: number; evaluated: number; sumScore: number }>();
+  for (const s of sessions) {
+    const key = s.presentationType || "Lainnya";
+    const cur = typeMap.get(key) ?? { sessions: 0, evaluated: 0, sumScore: 0 };
+    cur.sessions += 1;
+    if (s.submittedCount > 0) {
+      cur.evaluated += 1;
+      cur.sumScore += s.overallAverage;
+    }
+    typeMap.set(key, cur);
+  }
+  const typeBreakdown = Array.from(typeMap.entries()).map(([type, v]) => ({
+    type,
+    sessions: v.sessions,
+    evaluated: v.evaluated,
+    averageScore: v.evaluated > 0 ? Number((v.sumScore / v.evaluated).toFixed(2)) : 0,
+  }));
+
+  const deptMap = new Map<string, { sessions: number; evaluated: number; sumScore: number }>();
+  for (const s of sessions) {
+    const key = s.participantDept || "-";
+    const cur = deptMap.get(key) ?? { sessions: 0, evaluated: 0, sumScore: 0 };
+    cur.sessions += 1;
+    if (s.submittedCount > 0) {
+      cur.evaluated += 1;
+      cur.sumScore += s.overallAverage;
+    }
+    deptMap.set(key, cur);
+  }
+  const departmentBreakdown = Array.from(deptMap.entries())
+    .map(([department, v]) => ({
+      department,
+      sessions: v.sessions,
+      evaluated: v.evaluated,
+      averageScore: v.evaluated > 0 ? Number((v.sumScore / v.evaluated).toFixed(2)) : 0,
+    }))
+    .sort((a, b) => b.sessions - a.sessions || b.averageScore - a.averageScore)
+    .slice(0, 8);
+
+  const attentionSessions = sessions
+    .filter((s) => {
+      if (s.submittedCount === 0) return true;
+      const c = s.majorityConclusion.toLowerCase();
+      return c.includes("tidak lolos") || c.includes("not passed") || c.includes("mengulang") || c.includes("need review");
+    })
+    .slice(0, 10)
+    .map((s) => ({
+      id: s.id,
+      participantName: s.participantName,
+      participantDept: s.participantDept,
+      presentationType: s.presentationType,
+      presentationDate: s.presentationDate,
+      overallAverage: s.overallAverage,
+      ratingLabel: s.ratingLabel,
+      majorityConclusion: s.majorityConclusion,
+      submittedCount: s.submittedCount,
+      assignedCount: s.assignedCount,
+    }));
+
+  const pendingMap = new Map<
+    string,
+    { panelistName: string; panelistEmail: string | null; pendingCount: number; participants: string[] }
+  >();
+  for (const s of sessions) {
+    for (const a of s.assignments) {
+      if (a.status === "SUBMITTED") continue;
+      const key = (a.panelistEmail || a.panelistName).toLowerCase().trim();
+      const cur = pendingMap.get(key) ?? {
+        panelistName: a.panelistName,
+        panelistEmail: a.panelistEmail,
+        pendingCount: 0,
+        participants: [],
+      };
+      cur.pendingCount += 1;
+      if (!cur.participants.includes(s.participantName)) {
+        cur.participants.push(s.participantName);
+      }
+      pendingMap.set(key, cur);
+    }
+  }
+  const pendingPanelists = Array.from(pendingMap.values())
+    .sort((a, b) => b.pendingCount - a.pendingCount)
+    .slice(0, 10);
+
+  return {
+    totalSessions,
+    evaluatedSessions,
+    totalSubmittedForms,
+    totalAssignedPanelists,
+    completionRate,
+    overallAverage,
+    passRate,
+    conclusionDistribution,
+    dimensionAverages,
+    typeBreakdown,
+    departmentBreakdown,
+    attentionSessions,
+    pendingPanelists,
   };
 }

@@ -3,6 +3,10 @@ import Link from "next/link";
 import { ModuleHero, TableShell } from "@/components/admin/hr-module-ui";
 import { CascadingFilterBar } from "@/components/admin/cascading-filter-bar";
 import { getPromotionFilterOptions, listPromotionEmployees } from "@/lib/services/hr-modules.service";
+import {
+  getLeaderSubordinateScope,
+  isSubordinateEmployee,
+} from "@/lib/services/leader-scope.service";
 import { formatDate } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { PromotionImport } from "@/components/admin/promotion-import";
@@ -28,12 +32,31 @@ const PROMOTION_STATUS_STEPS = [
 export default async function PromotionPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [filters, session] = await Promise.all([searchParams, requireWorkspaceAccess(WORKSPACE.TALENT)]);
   const isSuper = isSuperAdmin(session.user.role);
-  const [rows, allRows, options, canEdit] = await Promise.all([
+  const [rawRows, rawAllRows, options, canEdit, leaderScope] = await Promise.all([
     listPromotionEmployees(filters),
     filters.status ? listPromotionEmployees({ ...filters, status: undefined }) : null,
     getPromotionFilterOptions(),
     canAccessWorkspace(session.user.id, session.user.role, WORKSPACE.TALENT, "EDITOR"),
+    getLeaderSubordinateScope(session.user),
   ]);
+  const rows = leaderScope.isLeaderScoped
+    ? rawRows.filter((r) =>
+        isSubordinateEmployee(leaderScope, {
+          nik: r.employeeId,
+          name: r.name,
+        })
+      )
+    : rawRows;
+  const allRows = rawAllRows
+    ? leaderScope.isLeaderScoped
+      ? rawAllRows.filter((r) =>
+          isSubordinateEmployee(leaderScope, {
+            nik: r.employeeId,
+            name: r.name,
+          })
+        )
+      : rawAllRows
+    : null;
   const baseRows = allRows ?? rows;
   const isLive = baseRows.some((row) => "source" in row && row.source === "BIGQUERY_LIVE");
 

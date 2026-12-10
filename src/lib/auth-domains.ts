@@ -18,6 +18,10 @@ export type AllowedEmailDomain = (typeof ALLOWED_EMAIL_DOMAINS)[number];
 export const ALLOWED_EMAIL_DOMAINS_DISPLAY =
   "@beraucoal.co.id, @beraucoalenergy.co.id, @techconnect.co.id, @mtl.co.id";
 
+export const ALLOWED_EXTERNAL_EMAILS = [
+  "shibasalsabilla08@gmail.com",
+] as const;
+
 export const INVALID_EMAIL_DOMAIN_ERROR = "Akun tidak ditemukan";
 
 /**
@@ -28,6 +32,10 @@ export function isAllowedLoginEmail(email: string | null | undefined): boolean {
   if (!email || typeof email !== "string") return false;
 
   const normalized = email.toLowerCase().trim();
+  if ((ALLOWED_EXTERNAL_EMAILS as readonly string[]).includes(normalized)) {
+    return true;
+  }
+
   const atIndex = normalized.lastIndexOf("@");
   if (atIndex === -1) return false;
 

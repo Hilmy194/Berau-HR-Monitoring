@@ -7,6 +7,7 @@ const allowedScripts = new Set([
   "scripts/sync_bigquery_raw.py",
   "scripts/sync_hsect_raw.py",
   "scripts/sync_employee_photos.py",
+  "scripts/sync_wesign_ptf.py",
 ]);
 
 if (!allowedScripts.has(script)) {

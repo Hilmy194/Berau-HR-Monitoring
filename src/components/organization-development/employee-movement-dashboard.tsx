@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
@@ -13,8 +13,10 @@ import {
   Filter,
   GitCompareArrows,
   Loader2,
+  RefreshCw,
   Search,
   Timer,
+  TriangleAlert,
   Upload,
   Users,
   X,
@@ -163,6 +165,14 @@ function StatusBadge({ status, rawStatus }: { status: string; rawStatus: string 
       </Badge>
     );
   }
+  if (status === "CANCELLED") {
+    return (
+      <Badge variant="outline" className="border-rose-200 bg-rose-50 text-rose-700 font-semibold whitespace-nowrap">
+        <X className="mr-1 h-3 w-3" />
+        Cancelled
+      </Badge>
+    );
+  }
   return (
     <Badge variant="outline" className="border-slate-200 bg-slate-100 text-slate-700 whitespace-nowrap">
       {rawStatus}
@@ -185,6 +195,71 @@ export function EmployeeMovementDashboard({
 
   const [selectedMovement, setSelectedMovement] = useState<SerializedEmployeeMovement | null>(null);
   const [uploadOpen, setUploadOpen] = useState(false);
+
+  const [weSignSync, setWeSignSync] = useState<{
+    status: "idle" | "running" | "success" | "failed";
+    trigger: "manual" | "scheduled" | null;
+    startedAt: string | null;
+    finishedAt: string | null;
+    lastMessage: string | null;
+    schedule?: { nextRunAt: string; dailyTimeWib: string };
+  } | null>(null);
+  const [startingSync, setStartingSync] = useState(false);
+  const wasSyncRunningRef = useRef(false);
+
+  const loadWeSignSyncStatus = useCallback(async () => {
+    try {
+      const res = await fetch("/api/integrations/wesign-sync", { cache: "no-store" });
+      if (!res.ok) return;
+      const json = (await res.json()) as NonNullable<typeof weSignSync>;
+      if (wasSyncRunningRef.current && json.status !== "running") {
+        if (json.status === "success") {
+          toast.success(json.lastMessage || "Sinkronisasi WeSign selesai.");
+          router.refresh();
+        } else if (json.status === "failed") {
+          toast.error(json.lastMessage || "Sinkronisasi WeSign gagal.");
+        }
+      }
+      wasSyncRunningRef.current = json.status === "running";
+      setWeSignSync(json);
+    } catch {
+      // ignore transient polling error
+    }
+  }, [router]);
+
+  useEffect(() => {
+    void loadWeSignSyncStatus();
+  }, [loadWeSignSyncStatus]);
+
+  useEffect(() => {
+    if (weSignSync?.status !== "running") return;
+    const timer = window.setInterval(() => void loadWeSignSyncStatus(), 4000);
+    return () => window.clearInterval(timer);
+  }, [weSignSync?.status, loadWeSignSyncStatus]);
+
+  async function handleTriggerWeSignSync() {
+    setStartingSync(true);
+    try {
+      const res = await fetch("/api/integrations/wesign-sync", { method: "POST" });
+      const json = (await res.json()) as { message?: string; error?: string };
+      if (!res.ok) throw new Error(json.error || "Gagal memulai sync WeSign.");
+      toast.success(json.message || "Sinkronisasi WeSign dimulai.");
+      wasSyncRunningRef.current = true;
+      setWeSignSync((prev) => ({
+        status: "running",
+        trigger: "manual",
+        startedAt: new Date().toISOString(),
+        finishedAt: null,
+        lastMessage: "Menarik data terbaru dari portal WeSign...",
+        schedule: prev?.schedule,
+      }));
+      window.setTimeout(() => void loadWeSignSyncStatus(), 1500);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Gagal memulai sync WeSign.");
+    } finally {
+      setStartingSync(false);
+    }
+  }
 
   const [uploadFile, setUploadFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -411,18 +486,57 @@ export function EmployeeMovementDashboard({
             Menampilkan <strong className="text-slate-900">{filteredMovements.length}</strong> dari{" "}
             <strong className="text-slate-900">{movements.length}</strong> movement tersinkronisasi
           </span>
+          <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] text-slate-600">
+            {weSignSync?.status === "running" ? (
+              <>
+                <Loader2 className="h-3 w-3 animate-spin text-emerald-600" />
+                <span>Sedang sync WeSign...</span>
+              </>
+            ) : weSignSync?.status === "failed" ? (
+              <>
+                <TriangleAlert className="h-3 w-3 text-rose-600" />
+                <span className="text-rose-700" title={weSignSync.lastMessage || ""}>
+                  Sync terakhir gagal · Auto-Sync Harian {weSignSync.schedule?.dailyTimeWib ?? "05:00 WIB"}
+                </span>
+              </>
+            ) : (
+              <>
+                <Clock className="h-3 w-3 text-slate-400" />
+                <span>Auto-Sync Harian {weSignSync?.schedule?.dailyTimeWib ?? "05:00 WIB"}</span>
+              </>
+            )}
+          </span>
         </div>
 
         {canEdit && (
-          <Button
-            type="button"
-            size="sm"
-            onClick={() => setUploadOpen(true)}
-            className="h-9 rounded-lg px-4 gap-2 text-xs font-semibold shadow-xs shrink-0"
-          >
-            <Upload className="h-3.5 w-3.5" />
-            <span>Upload Excel WeSign</span>
-          </Button>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={startingSync || weSignSync?.status === "running"}
+              onClick={handleTriggerWeSignSync}
+              className="h-9 rounded-lg px-3.5 gap-2 text-xs font-semibold border-emerald-600/40 bg-white text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800"
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${
+                  startingSync || weSignSync?.status === "running" ? "animate-spin" : ""
+                }`}
+              />
+              <span>
+                {weSignSync?.status === "running" ? "Menyinkronkan..." : "Sync WeSign"}
+              </span>
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => setUploadOpen(true)}
+              className="h-9 rounded-lg px-4 gap-2 text-xs font-semibold shadow-xs shrink-0"
+            >
+              <Upload className="h-3.5 w-3.5" />
+              <span>Upload Excel WeSign</span>
+            </Button>
+          </div>
         )}
       </div>
 
@@ -741,6 +855,7 @@ export function EmployeeMovementDashboard({
                 <SelectItem value="ALL">Semua Status</SelectItem>
                 <SelectItem value="OPEN_RUNNING">Open - Running</SelectItem>
                 <SelectItem value="CLOSED_COMPLETED">Closed Completed</SelectItem>
+                <SelectItem value="CANCELLED">Cancelled</SelectItem>
               </SelectContent>
             </Select>
 
@@ -917,6 +1032,10 @@ export function EmployeeMovementDashboard({
                         {m.normalizedStatus === "CLOSED_COMPLETED" ? (
                           <p className="mt-1 text-[11px] text-emerald-700 font-medium">
                             Semua stage selesai
+                          </p>
+                        ) : m.normalizedStatus === "CANCELLED" ? (
+                          <p className="mt-1 text-[11px] text-rose-700 font-medium">
+                            Dibatalkan / dihapus di WeSign
                           </p>
                         ) : m.currentPendingStage ? (
                           <div className="mt-1 rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] text-amber-900">

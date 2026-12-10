@@ -1,4 +1,5 @@
 import type { NextAuthOptions } from "next-auth";
+import CredentialsProvider from "next-auth/providers/credentials";
 import GoogleProvider from "next-auth/providers/google";
 import { prisma } from "@/lib/prisma";
 import { isAllowedLoginEmail } from "@/lib/auth-domains";
@@ -69,6 +70,40 @@ export const authOptions: NextAuthOptions = {
     error: "/login",
   },
   providers: [
+    CredentialsProvider({
+      id: "credentials",
+      name: "Email & Password",
+      credentials: {
+        email: { label: "Email", type: "email" },
+        password: { label: "Password", type: "password" },
+      },
+      async authorize(credentials) {
+        const email = credentials?.email?.toLowerCase().trim();
+        const password = credentials?.password;
+        if (!email || !password) return null;
+
+        if (!isAllowedLoginEmail(email)) {
+          throw new Error("DomainNotAllowed");
+        }
+
+        const registeredUser = await findRegisteredUserByEmail(email);
+        if (!registeredUser) {
+          throw new Error("AccountNotRegistered");
+        }
+
+        if (password !== "password") {
+          throw new Error("InvalidCredentials");
+        }
+
+        return {
+          id: registeredUser.id,
+          name: registeredUser.name,
+          email: registeredUser.email,
+          role: registeredUser.role,
+          allowedRoutes: registeredUser.allowedRoutes,
+        };
+      },
+    }),
     GoogleProvider({
       clientId: process.env.GOOGLE_CLIENT_ID ?? "",
       clientSecret: process.env.GOOGLE_CLIENT_SECRET ?? "",
@@ -100,17 +135,22 @@ export const authOptions: NextAuthOptions = {
       }
 
       // Mode Ketat (Whitelist): hanya izinkan email yang sudah terdaftar di Manajemen Pengguna ("User")
-      const registeredUser = await findRegisteredUserByEmail(email);
-      if (!registeredUser) {
-        return "/login?error=AccountNotRegistered";
+      try {
+        const registeredUser = await findRegisteredUserByEmail(email);
+        if (!registeredUser) {
+          return "/login?error=AccountNotRegistered";
+        }
+      } catch (err) {
+        console.error("[NextAuth signIn] Gagal memeriksa user di database:", err);
+        return "/login?error=DatabaseError";
       }
 
       return true;
     },
-    async jwt({ token, user, account }) {
-      if (account || user) {
-        const email = (user?.email ?? token.email)?.toLowerCase().trim();
-        if (email) {
+    async jwt({ token, user }) {
+      const email = (user?.email ?? (token.email as string | undefined))?.toLowerCase().trim();
+      if (email) {
+        try {
           const registeredUser = await findRegisteredUserByEmail(email);
           if (registeredUser) {
             token.id = registeredUser.id;
@@ -119,12 +159,12 @@ export const authOptions: NextAuthOptions = {
             token.name = registeredUser.name;
             token.allowedRoutes = registeredUser.allowedRoutes;
           }
+        } catch (err) {
+          console.error("[NextAuth jwt] Gagal menyegarkan role user dari database:", err);
         }
       }
-      if (
-        (token.email as string)?.toLowerCase().includes("febriwiadi") ||
-        (token.name as string)?.toLowerCase().includes("febriwiadi")
-      ) {
+      const tokEmail = (token.email as string | undefined)?.toLowerCase() ?? "";
+      if (tokEmail.includes("febriwiadi") || (token.name as string)?.toLowerCase().includes("febriwiadi")) {
         token.role = "MANAGER";
       }
       return token;

@@ -17,6 +17,10 @@ import { WORKSPACE } from "@/lib/workspaces";
 import { redirect } from "next/navigation";
 import { requireAuth } from "@/lib/session";
 import { isRoutePermitted } from "@/lib/menu-catalogue";
+import {
+  getLeaderSubordinateScope,
+  isSubordinateEmployee,
+} from "@/lib/services/leader-scope.service";
 
 export const metadata = { title: "Dashboard Monitoring Onboarding - Harmoni" };
 
@@ -35,10 +39,20 @@ export default async function DashboardMonitoringOnboardingPage() {
     redirect("/admin");
   }
 
-  const [rows, recruitmentCandidates] = await Promise.all([
+  const [rawRows, recruitmentCandidates, leaderScope] = await Promise.all([
     listProbationMonitoringRows(),
     listRecruitmentCandidates({}),
+    getLeaderSubordinateScope(session.user),
   ]);
+  const rows = leaderScope.isLeaderScoped
+    ? rawRows.filter((r) =>
+        isSubordinateEmployee(leaderScope, {
+          nik: r.employeeId,
+          employeeId: r.profileId,
+          name: r.name,
+        })
+      )
+    : rawRows;
   const recruitmentStats = await getRecruitmentStatistics(recruitmentCandidates);
   const total = rows.length;
   const active = rows.filter((row) => row.probationStatus === "ACTIVE").length;

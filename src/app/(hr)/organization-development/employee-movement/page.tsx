@@ -10,6 +10,10 @@ import {
   computeMovementAnalytics,
   listEmployeeMovements,
 } from "@/lib/services/employee-movement.service";
+import {
+  getLeaderSubordinateScope,
+  isSubordinateEmployee,
+} from "@/lib/services/leader-scope.service";
 
 export const dynamic = "force-dynamic";
 
@@ -29,7 +33,7 @@ export default async function OrganizationDevelopmentEmployeeMovementPage() {
     redirect("/organization-development");
   }
 
-  const [movements, canEdit] = await Promise.all([
+  const [rawMovements, canEdit, leaderScope] = await Promise.all([
     listEmployeeMovements({}),
     canAccessWorkspace(
       session.user.id,
@@ -37,7 +41,17 @@ export default async function OrganizationDevelopmentEmployeeMovementPage() {
       WORKSPACE.ORGANIZATION_DEVELOPMENT,
       "EDITOR"
     ),
+    getLeaderSubordinateScope(session.user),
   ]);
+
+  const movements = leaderScope.isLeaderScoped
+    ? rawMovements.filter((m) =>
+        isSubordinateEmployee(leaderScope, {
+          nik: m.employeeNik,
+          name: m.employeeName,
+        })
+      )
+    : rawMovements;
 
   const analytics = computeMovementAnalytics(movements);
 

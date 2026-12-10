@@ -12,6 +12,10 @@ import { isTalentRetentionName } from "@/lib/data/talent-retention-list";
 import { getSession } from "@/lib/session";
 import { isSuperAdmin } from "@/lib/roles";
 import {
+  getLeaderSubordinateScope,
+  isSubordinateEmployee,
+} from "@/lib/services/leader-scope.service";
+import {
   getOdTalentFilterOptions,
   getTalentPositionAiProfile,
   listOdSkillNeeds,
@@ -27,10 +31,21 @@ export default async function TalentGapPage({ searchParams }: { searchParams: Pr
   const [filters, session] = await Promise.all([searchParams, getSession()]);
   const isSuper = isSuperAdmin(session?.user?.role);
   const mode: SkillNeedsMode = filters.mode === "competency" ? "competency" : filters.mode === "successor" ? "successor" : "ai";
-  if (mode === "ai") return <AiCurrentGapPage filters={filters} isSuper={isSuper} />;
-  if (mode === "successor") return <SuccessorGapModePage filters={filters} isSuper={isSuper} />;
-  const options = await getOdTalentFilterOptions();
-  const allRows = await listOdSkillNeeds({ ...filters, limit: "all" });
+  if (mode === "ai") return <AiCurrentGapPage filters={filters} isSuper={isSuper} sessionUser={session?.user} />;
+  if (mode === "successor") return <SuccessorGapModePage filters={filters} isSuper={isSuper} sessionUser={session?.user} />;
+  const [options, rawAllRows, leaderScope] = await Promise.all([
+    getOdTalentFilterOptions(),
+    listOdSkillNeeds({ ...filters, limit: "all" }),
+    session?.user ? getLeaderSubordinateScope(session.user) : Promise.resolve(null),
+  ]);
+  const allRows = leaderScope?.isLeaderScoped
+    ? rawAllRows.filter((row) =>
+        isSubordinateEmployee(leaderScope, {
+          nik: row.employeeCode,
+          name: row.employeeName,
+        })
+      )
+    : rawAllRows;
   const selected = filters.analyze ? allRows.find((row) => row.candidateId === filters.analyze) : undefined;
   const totalGaps = allRows.reduce((sum, row) => sum + row.competencyGaps.filter((gap) => gap.gap > 0).length, 0);
   const highGapEmployees = allRows.filter((row) => row.priorityGaps.length >= 3).length;
@@ -170,12 +185,26 @@ export default async function TalentGapPage({ searchParams }: { searchParams: Pr
 async function AiCurrentGapPage({
   filters,
   isSuper = false,
+  sessionUser,
 }: {
   filters: Record<string, string | undefined>;
   isSuper?: boolean;
+  sessionUser?: { role?: string | null; email?: string | null; name?: string | null } | null;
 }) {
-  const allEmployees = await listEmployeeMaster();
-  const options = await getEmployeeFilterOptions();
+  const [rawAllEmployees, options, leaderScope] = await Promise.all([
+    listEmployeeMaster(),
+    getEmployeeFilterOptions(),
+    sessionUser ? getLeaderSubordinateScope(sessionUser) : Promise.resolve(null),
+  ]);
+  const allEmployees = leaderScope?.isLeaderScoped
+    ? rawAllEmployees.filter((emp) =>
+        isSubordinateEmployee(leaderScope, {
+          nik: emp.employeeId,
+          employeeId: emp.profileId,
+          name: emp.name,
+        })
+      )
+    : rawAllEmployees;
   const keyword = (filters.q ?? "").trim().toLocaleLowerCase("id-ID");
   const employees = allEmployees.filter((employee) => !keyword || [
     employee.name,
@@ -219,8 +248,8 @@ async function AiCurrentGapPage({
         selectedTalent={filters.talent}
         qPlaceholder="Cari nama, posisi, direktorat, divisi, atau department"
         orgOptions={options.orgOptions}
-        employees={options.employees}
-        positions={options.positions}
+        employees={leaderScope?.isLeaderScoped ? allEmployees.map((e) => e.name) : options.employees}
+        positions={leaderScope?.isLeaderScoped ? Array.from(new Set(allEmployees.map((e) => e.currentPosition))) : options.positions}
         positionOptions={allEmployees.map((employee) => ({
           directorate: employee.directorate,
           division: employee.division,
@@ -334,10 +363,13 @@ function ContextBlock({ label, value }: { label: string; value: string }) {
 async function SuccessorGapModePage({
   filters,
   isSuper,
+  sessionUser,
 }: {
   filters: Record<string, string | undefined>;
   isSuper: boolean;
+  sessionUser?: { role?: string | null; email?: string | null; name?: string | null } | null;
 }) {
+  const leaderScope = sessionUser ? await getLeaderSubordinateScope(sessionUser) : null;
   return (
     <div className="space-y-6">
       <ModuleHero
@@ -353,7 +385,7 @@ async function SuccessorGapModePage({
         <ModeLink active={true} href={modeHref(filters, "successor")} label="Successor by AI (Incumbent & Leadership)" />
       </div>
 
-      <SuccessorAiView filters={filters} isSuper={isSuper} />
+      <SuccessorAiView filters={filters} isSuper={isSuper} leaderScope={leaderScope} />
     </div>
   );
 }

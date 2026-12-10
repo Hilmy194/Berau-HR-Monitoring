@@ -22,6 +22,7 @@ const createUserSchema = z.object({
     ROLE.HR_ADMIN,
     ROLE.MANAGER,
     ROLE.HR_USER,
+    ROLE.EMPLOYEE,
     ROLE.NEW_HIRE,
   ]),
   allowedRoutes: z.array(z.string()).default([]),

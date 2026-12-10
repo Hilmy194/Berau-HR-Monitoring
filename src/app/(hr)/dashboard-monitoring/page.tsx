@@ -2,6 +2,7 @@ import { Users, UserCheck, Calendar, Layers, TrendingUp, HeartHandshake } from "
 import { redirect } from "next/navigation";
 import { requireAuth } from "@/lib/session";
 import { isRoutePermitted } from "@/lib/menu-catalogue";
+import { getLeaderSubordinateScope } from "@/lib/services/leader-scope.service";
 import { ModuleHero } from "@/components/admin/hr-module-ui";
 import { Card, CardContent } from "@/components/ui/card";
 import { getDemographicsDashboard } from "@/lib/services/dashboard-analytics.service";
@@ -18,7 +19,8 @@ export default async function DashboardMonitoringDemographicsPage() {
     redirect("/admin");
   }
 
-  const data = await getDemographicsDashboard();
+  const leaderScope = await getLeaderSubordinateScope(session.user);
+  const data = await getDemographicsDashboard(leaderScope);
 
   const maleItem = data.genderDistribution.find((g) => g.name === "Laki-laki");
   const femaleItem = data.genderDistribution.find((g) => g.name === "Perempuan");

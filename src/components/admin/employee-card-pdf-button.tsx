@@ -8,6 +8,9 @@ import { Button } from "@/components/ui/button";
 export interface EmployeeCardPdfData {
   name: string;
   nik: string;
+  age?: string;
+  photoUrl?: string | null;
+  jobDescription?: string | null;
   email: string;
   phone: string;
   position: string;
@@ -77,6 +80,19 @@ export interface EmployeeCardPdfData {
     idpTwenty: string[];
     idpTen: string[];
   } | null;
+  presentationResults?: Array<{
+    presentationType: string;
+    presentationDate: string;
+    title?: string | null;
+    decision: string;
+    overallAverage: number;
+    dimensionAverages: Array<{ title: string; average: number }>;
+    aiSummary?: {
+      overallSummary: string;
+      strengthsSummary: string;
+      weaknessSummary: string;
+    } | null;
+  }>;
 }
 
 async function loadImageWithAspect(
@@ -117,10 +133,11 @@ export function EmployeeCardPdfButton({ data }: { data: EmployeeCardPdfData }) {
   const handleDownloadPdf = async () => {
     setGenerating(true);
     try {
-      const [{ jsPDF }, berauLogo, harmoniLogo] = await Promise.all([
+      const [{ jsPDF }, berauLogo, harmoniLogo, photoImg] = await Promise.all([
         import("jspdf"),
         loadImageWithAspect("/BERAU-LOGO.png"),
         loadImageWithAspect("/harmoni-logo-with-script-fit.png"),
+        data.photoUrl ? loadImageWithAspect(data.photoUrl) : Promise.resolve(null),
       ]);
 
       const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
@@ -454,28 +471,37 @@ export function EmployeeCardPdfButton({ data }: { data: EmployeeCardPdfData }) {
       const idBoxY = titleY + 12.5;
       doc.setFillColor(248, 250, 252);
       doc.setDrawColor(203, 213, 225);
-      doc.roundedRect(margin, idBoxY, contentWidth, 21, 1.5, 1.5, "FD");
+      doc.roundedRect(margin, idBoxY, contentWidth, 23, 1.5, 1.5, "FD");
+
+      const textStartX = photoImg ? margin + 21.5 : margin + 4.5;
+      if (photoImg) {
+        try {
+          doc.addImage(photoImg.dataUrl, "JPEG", margin + 3, idBoxY + 2.5, 15.5, 18);
+        } catch {
+          // ignore invalid image format fallback
+        }
+      }
 
       doc.setFont("helvetica", "bold");
       doc.setFontSize(12.5);
       doc.setTextColor(15, 23, 42);
-      doc.text(cleanSingleLine(data.name), margin + 4.5, idBoxY + 7);
+      doc.text(cleanSingleLine(data.name), textStartX, idBoxY + 7);
 
       doc.setFont("helvetica", "normal");
       doc.setFontSize(8.6);
       doc.setTextColor(51, 65, 85);
       doc.text(
         `${cleanSingleLine(data.position)}  |  ${cleanSingleLine(data.department)}`,
-        margin + 4.5,
+        textStartX,
         idBoxY + 12.5
       );
 
       doc.setFontSize(7.9);
       doc.setTextColor(100, 116, 139);
       doc.text(
-        `NIK: ${cleanSingleLine(data.nik)}  |  Business Unit: ${cleanSingleLine(data.businessUnit)}`,
-        margin + 4.5,
-        idBoxY + 17.3
+        `NPK: ${cleanSingleLine(data.nik)}  |  Usia: ${cleanSingleLine(data.age || "-")}  |  BU: ${cleanSingleLine(data.businessUnit)}`,
+        textStartX,
+        idBoxY + 17.8
       );
 
       doc.setFont("helvetica", "bold");
@@ -491,23 +517,31 @@ export function EmployeeCardPdfButton({ data }: { data: EmployeeCardPdfData }) {
         align: "right",
       });
 
-      y = idBoxY + 26;
+      y = idBoxY + 28;
 
-      // 1. Profil Karyawan
-      drawSectionHeader("1. Profil Karyawan", "Data Master & Kontak");
+      // 1. Profil Karyawan (Urut sesuai sidebar: Identitas, Posisi & Organisasi, Riwayat Tanggal)
+      drawSectionHeader("1. Profil Karyawan", "Identitas, Organisasi & Masa Jabatan");
       drawFormalInfoTable([
+        { label: "NPK", value: data.nik },
+        { label: "Usia", value: data.age || "Belum diisi" },
+        { label: "Email", value: data.email },
+        { label: "Phone / Cellphone", value: data.phone },
         { label: "Current Position", value: data.position },
-        { label: "Current Position Duration", value: data.currentPositionDuration },
         { label: "Job Level", value: data.jobLevel },
         { label: "Business Unit", value: data.businessUnit },
         { label: "Department", value: data.department },
-        { label: "Join Date", value: data.joinDate },
-        { label: "Last Promotion", value: data.lastPromotionDate },
         { label: "Supervisor", value: data.supervisorName },
         { label: "Work Location", value: data.workLocation },
-        { label: "Phone / Cellphone", value: data.phone },
-        { label: "Email", value: data.email },
+        { label: "Join Date", value: data.joinDate },
+        { label: "Last Promotion", value: data.lastPromotionDate },
+        { label: "Current Position Duration", value: data.currentPositionDuration },
       ]);
+      if (data.jobDescription) {
+        drawFormalInfoTable(
+          [{ label: "Job Description", value: data.jobDescription, multiline: true }],
+          1
+        );
+      }
 
       // 2. Capability & Talent Profile
       drawSectionHeader("2. Capability & Talent Profile", "BigQuery - Data Terkini");
@@ -669,6 +703,43 @@ export function EmployeeCardPdfButton({ data }: { data: EmployeeCardPdfData }) {
           data.aiInsight.idpTen.map((item) => ({ primary: item })),
           "Belum ada aksi 10%"
         );
+      }
+
+      // 9. Hasil Penilaian Presentasi (Optional)
+      if (data.presentationResults && data.presentationResults.length > 0) {
+        drawSectionHeader(
+          "9. Hasil Penilaian Presentasi",
+          `${data.presentationResults.length} Sesi`
+        );
+        for (const pres of data.presentationResults) {
+          drawFormalInfoTable(
+            [
+              { label: "Jenis & Tanggal", value: `${pres.presentationType} (${pres.presentationDate})` },
+              { label: "Hasil & Rata-rata", value: `${pres.decision} | ${pres.overallAverage.toFixed(2)} / 4.00` },
+              ...(pres.title ? [{ label: "Topik Presentasi", value: pres.title, multiline: true }] : []),
+            ],
+            2
+          );
+          if (pres.dimensionAverages.length > 0) {
+            drawFormalInfoTable(
+              pres.dimensionAverages.map((d) => ({
+                label: d.title,
+                value: `${d.average.toFixed(2)} / 4.00`,
+              })),
+              2
+            );
+          }
+          if (pres.aiSummary) {
+            drawFormalInfoTable(
+              [
+                { label: "Summary Akhir AI", value: pres.aiSummary.overallSummary, multiline: true },
+                { label: "Kekuatan Utama", value: pres.aiSummary.strengthsSummary, multiline: true },
+                { label: "Area Pengembangan", value: pres.aiSummary.weaknessSummary, multiline: true },
+              ],
+              1
+            );
+          }
+        }
       }
 
       // Running header (page 2+) and footer on every page

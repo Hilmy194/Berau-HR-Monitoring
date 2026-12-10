@@ -15,6 +15,7 @@ import {
   listLearningMonitoring,
 } from "@/lib/services/learning-monitoring.service";
 import { requireAuth } from "@/lib/session";
+import { isEffectiveLeaderMode } from "@/lib/workspace-mode";
 import { canAccessWorkspace } from "@/lib/workspace-access";
 import { WORKSPACE } from "@/lib/workspaces";
 import {
@@ -54,7 +55,7 @@ export default async function LearningIdpPage({
   const session = await requireAuth();
 
   const isLeaderParam = filters.role === "leader";
-  const isLeaderRole = session.user.role === ROLE.MANAGER;
+  const isLeaderRole = await isEffectiveLeaderMode(session.user.role);
   const isLeaderMode = isLeaderRole || isLeaderParam;
 
   // Hanya lakukan redirect permission jika bukan mode Leader dan bukan Admin

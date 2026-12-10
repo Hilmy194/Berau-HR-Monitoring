@@ -2,6 +2,10 @@ import { ClipboardList, MessagesSquare } from "lucide-react";
 import { redirect } from "next/navigation";
 import { requireAuth } from "@/lib/session";
 import { isRoutePermitted } from "@/lib/menu-catalogue";
+import {
+  getLeaderSubordinateScope,
+  isSubordinateEmployee,
+} from "@/lib/services/leader-scope.service";
 import { CascadingFilterBar } from "@/components/admin/cascading-filter-bar";
 import { ModuleHero } from "@/components/admin/hr-module-ui";
 import {
@@ -26,11 +30,39 @@ export default async function CoachingGovernancePage({
   }
 
   const filters = await searchParams;
-  const [rows, options, allMasterEmployees] = await Promise.all([
+  const [rawRows, options, rawMasterEmployees, leaderScope] = await Promise.all([
     listCoachingGovernance(filters),
     getEmployeeFilterOptions(),
     listEmployeeMaster(),
+    getLeaderSubordinateScope(session.user),
   ]);
+
+  const rows = leaderScope.isLeaderScoped
+    ? rawRows.filter((r) =>
+        isSubordinateEmployee(leaderScope, {
+          nik: r.employeeId,
+          name: r.employeeName,
+        })
+      )
+    : rawRows;
+
+  const allMasterEmployees = leaderScope.isLeaderScoped
+    ? rawMasterEmployees.filter((emp) =>
+        isSubordinateEmployee(leaderScope, {
+          nik: emp.employeeId,
+          employeeId: emp.profileId,
+          name: emp.name,
+        })
+      )
+    : rawMasterEmployees;
+
+  const scopedOptionEmployees = leaderScope.isLeaderScoped
+    ? options.employees.filter((empName) =>
+        isSubordinateEmployee(leaderScope, {
+          name: empName,
+        })
+      )
+    : options.employees;
 
   const employeesForDialog = allMasterEmployees.map((emp) => ({
     id: emp.profileId,
@@ -65,7 +97,7 @@ export default async function CoachingGovernancePage({
         selectedEmployee={filters.employee}
         qPlaceholder="Cari employee, coach, goals, atau action plan..."
         orgOptions={options.orgOptions}
-        employees={options.employees}
+        employees={scopedOptionEmployees}
         showEmployee
       />
       {rows.length === 0 ? (

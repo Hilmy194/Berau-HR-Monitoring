@@ -7,13 +7,30 @@ import { Badge } from "@/components/ui/badge";
 import { isTalentRetentionName } from "@/lib/data/talent-retention-list";
 import { getSession } from "@/lib/session";
 import { isSuperAdmin } from "@/lib/roles";
+import {
+  getLeaderSubordinateScope,
+  isSubordinateEmployee,
+} from "@/lib/services/leader-scope.service";
 
 export const metadata = { title: "Career Path - Harmoni" };
 
 export default async function CareerPathPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [filters, session] = await Promise.all([searchParams, getSession()]);
   const isSuper = isSuperAdmin(session?.user?.role);
-  const employees = await listEmployeeDirectory();
+  const [allEmployees, leaderScope] = await Promise.all([
+    listEmployeeDirectory(),
+    session?.user ? getLeaderSubordinateScope(session.user) : Promise.resolve(null),
+  ]);
+  const employees =
+    leaderScope?.isLeaderScoped
+      ? allEmployees.filter((emp) =>
+          isSubordinateEmployee(leaderScope, {
+            nik: emp.nik,
+            employeeId: emp.id,
+            name: emp.name,
+          })
+        )
+      : allEmployees;
   const filteredEmployees = filterEmployees(employees, filters, isSuper);
 
   return (

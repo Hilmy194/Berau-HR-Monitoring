@@ -2,6 +2,7 @@ import { GraduationCap, BookOpenCheck, ClipboardList, CheckCircle2, MessagesSqua
 import { redirect } from "next/navigation";
 import { requireAuth } from "@/lib/session";
 import { isRoutePermitted } from "@/lib/menu-catalogue";
+import { getLeaderSubordinateScope } from "@/lib/services/leader-scope.service";
 import { ModuleHero } from "@/components/admin/hr-module-ui";
 import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -18,7 +19,8 @@ export default async function DashboardMonitoringLearningPage() {
     redirect("/admin");
   }
 
-  const data = await getLearningDashboardMetrics();
+  const leaderScope = await getLeaderSubordinateScope(session.user);
+  const data = await getLearningDashboardMetrics(leaderScope);
 
   const completedIdp = data.statusDistribution.find((s) => s.name === "Completed")?.value || 0;
 

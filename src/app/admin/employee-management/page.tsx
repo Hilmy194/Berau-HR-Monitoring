@@ -1,6 +1,12 @@
 import { Database, Layers3, UsersRound } from "lucide-react";
-import { requireAdmin } from "@/lib/session";
-import { isSuperAdmin } from "@/lib/roles";
+import { redirect } from "next/navigation";
+import { requireAdminOrManager } from "@/lib/session";
+import { isSuperAdmin, ROLE } from "@/lib/roles";
+import { isRoutePermitted } from "@/lib/menu-catalogue";
+import {
+  getLeaderSubordinateScope,
+  isSubordinateEmployee,
+} from "@/lib/services/leader-scope.service";
 import { listEmployeeDirectory } from "@/lib/services/employee-directory.service";
 import { getSuccessionPipelineFromDb } from "@/lib/services/succession.service";
 import { EmployeeDirectory } from "@/components/admin/employee-directory";
@@ -9,11 +15,30 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Talent Dictionary - Harmoni" };
 
 export default async function EmployeeManagementPage() {
-  const session = await requireAdmin();
-  const [employees, successionTargets] = await Promise.all([
+  const session = await requireAdminOrManager();
+  if (
+    session.user.role === ROLE.MANAGER &&
+    !isRoutePermitted(
+      "/admin/employee-management",
+      session.user.role,
+      session.user.allowedRoutes
+    )
+  ) {
+    redirect("/admin");
+  }
+  const [rawEmployees, successionTargets, leaderScope] = await Promise.all([
     listEmployeeDirectory(),
     getSuccessionPipelineFromDb(),
+    getLeaderSubordinateScope(session.user),
   ]);
+  const employees = leaderScope.isLeaderScoped
+    ? rawEmployees.filter((e) =>
+        isSubordinateEmployee(leaderScope, {
+          nik: e.nik ?? e.employeeId,
+          name: e.name,
+        })
+      )
+    : rawEmployees;
   const isSuper = isSuperAdmin(session.user.role);
 
   return (

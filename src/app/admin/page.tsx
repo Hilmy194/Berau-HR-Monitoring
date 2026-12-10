@@ -1,21 +1,25 @@
 import Image from "next/image";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import {
   ArrowUpRight,
   BriefcaseBusiness,
+  ClipboardCheck,
   GraduationCap,
   Hourglass,
   LayoutDashboard,
   Lock,
   Network,
+  Presentation,
   ShieldCheck,
   Sparkles,
   Target,
   User,
   UsersRound,
 } from "lucide-react";
-import { requireAdmin } from "@/lib/session";
-import { ROLE, ROLE_LABELS } from "@/lib/roles";
+import { requireAdminOrManager } from "@/lib/session";
+import { isEffectiveLeaderMode } from "@/lib/workspace-mode";
+import { ROLE, ROLE_LABELS, isAdmin } from "@/lib/roles";
 import { IntegrationSyncCard } from "@/components/admin/integration-sync-card";
 import {
   MENU_CATALOGUE,
@@ -40,6 +44,17 @@ const modules = [
     number: "00",
   },
   {
+    id: "presentation",
+    eyebrow: "Panelist Evaluation",
+    title: "Presentation",
+    pic: "HR & Panelists",
+    description:
+      "Penilaian presentasi coaching, assessment, dan promotion oleh panelist, notifikasi email, serta AI summary.",
+    href: "/panelist-presentation",
+    icon: Presentation,
+    number: "01",
+  },
+  {
     id: "onboarding",
     eyebrow: "Onboarding Transition",
     title: "Onboarding",
@@ -48,18 +63,18 @@ const modules = [
       "Kelola Probation Monitoring: karyawan baru, task, coaching, presentation, dan kelulusan probation.",
     href: "/recruitment",
     icon: BriefcaseBusiness,
-    number: "01",
+    number: "02",
   },
   {
     id: "od",
     eyebrow: "Org Architecture",
     title: "Organization Development",
-    pic: "Anggi Rachmasari",
+    pic: "Anggi & Merita",
     description:
       "Struktur organisasi, required skills, dan job descriptions sebagai basis gap, mobility, dan IDP.",
     href: "/organization-development",
     icon: Network,
-    number: "02",
+    number: "03",
   },
   {
     id: "talent",
@@ -70,7 +85,7 @@ const modules = [
       "Pemetaan 12-Box, Succession Planning posisi kritikal, Development Program (MDP/EDP/BDP/XDP), dan AI Career Path.",
     href: "/talent",
     icon: UsersRound,
-    number: "03",
+    number: "04",
   },
   {
     id: "learning",
@@ -81,7 +96,7 @@ const modules = [
       "Monitoring IDP 70-20-10, integrasi Katalog Pelatihan database, dan portal permohonan training karyawan.",
     href: "/learning",
     icon: GraduationCap,
-    number: "04",
+    number: "05",
   },
   {
     id: "retire",
@@ -92,7 +107,7 @@ const modules = [
       "Monitoring karyawan mendekati usia pensiun (MPP), sisa masa kerja, dan alih pengetahuan suksesi.",
     href: "/retire",
     icon: Hourglass,
-    number: "05",
+    number: "06",
   },
   {
     id: "goal-setting",
@@ -103,15 +118,21 @@ const modules = [
       "Monitoring SMART goals karyawan, PAT achievement, goal library, siklus penilaian, dan sinkronisasi Entomo.",
     href: "/organization-development/goal-setting",
     icon: Target,
-    number: "06",
+    number: "07",
   },
 ] as const;
 
 export default async function AdminModuleSelectionPage() {
-  const session = await requireAdmin();
+  const session = await requireAdminOrManager();
+  if (!isAdmin(session.user.role) && session.user.role !== ROLE.HR_USER) {
+    redirect("/employee-gateway");
+  }
   const firstName = session.user.name.split(" ")[0];
-  const roleLabel = ROLE_LABELS[session.user.role as keyof typeof ROLE_LABELS] ?? session.user.role;
-  const isSuper = session.user.role === ROLE.SUPER_ADMIN;
+  const isLeader = await isEffectiveLeaderMode(session.user.role);
+  const isSuper = !isLeader && session.user.role === ROLE.SUPER_ADMIN;
+  const roleLabel = isLeader
+    ? "Leader"
+    : (ROLE_LABELS[session.user.role as keyof typeof ROLE_LABELS] ?? session.user.role);
 
   return (
     <main className="relative min-h-screen lg:h-screen lg:max-h-screen lg:overflow-hidden bg-slate-950 text-white flex flex-col justify-between">
@@ -153,10 +174,18 @@ export default async function AdminModuleSelectionPage() {
                 Pilih ruang kerja<span className="text-primary"> Anda.</span>
               </h1>
               <span className="text-xs sm:text-sm text-slate-400 hidden sm:inline">
-                — Seluruh modul SDM terintegrasi dalam satu pintu.
+                {isLeader
+                  ? "— Akses Leader sesuai hak akses email (hanya data tim di bawah Anda)."
+                  : "— Seluruh modul SDM terintegrasi dalam satu pintu."}
               </span>
             </div>
           </div>
+
+          {isLeader && (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-300 shrink-0">
+              Mode Leader · Scope Bawahan Langsung &amp; Tidak Langsung
+            </span>
+          )}
 
           {isSuper && (
             <Button asChild size="sm" className="h-9 bg-purple-600/90 hover:bg-purple-600 text-white gap-2 text-xs font-semibold rounded-xl shadow-md shrink-0 px-3.5">
@@ -168,10 +197,12 @@ export default async function AdminModuleSelectionPage() {
           )}
         </div>
 
-        {/* Integration Sync Card */}
-        <div className="shrink-0 mb-4 sm:mb-5">
-          <IntegrationSyncCard />
-        </div>
+        {/* Integration Sync Card (HR/Super Admin only) */}
+        {!isLeader && (
+          <div className="shrink-0 mb-4 sm:mb-5">
+            <IntegrationSyncCard />
+          </div>
+        )}
 
         {/* 7 Module Cards: Balanced Uniform Grid on Desktop */}
         <div className="grid flex-1 gap-4 sm:gap-5 md:grid-cols-2 lg:grid-cols-4 lg:auto-rows-fr content-center">

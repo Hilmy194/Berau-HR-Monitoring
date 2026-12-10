@@ -10,6 +10,10 @@ import { getOdTalentFilterOptions, getTalentPositionAiProfile, listOdMobilityRec
 import { isTalentRetentionName } from "@/lib/data/talent-retention-list";
 import { getSession } from "@/lib/session";
 import { isSuperAdmin } from "@/lib/roles";
+import {
+  getLeaderSubordinateScope,
+  isSubordinateEmployee,
+} from "@/lib/services/leader-scope.service";
 
 export const metadata = { title: "Career Mobility - Harmoni" };
 
@@ -17,12 +21,22 @@ export default async function RotationPage({ searchParams }: { searchParams: Pro
   const [params, session] = await Promise.all([searchParams, getSession()]);
   const isSuper = isSuperAdmin(session?.user?.role);
   const mode = params.mode === "competency" ? "competency" : "ai";
-  if (mode === "competency") return <CompetencyMobilityPage params={params} isSuper={isSuper} />;
+  if (mode === "competency") return <CompetencyMobilityPage params={params} isSuper={isSuper} sessionUser={session?.user} />;
 
   const options = await getOdTalentFilterOptions();
   const target = params.target || options.targetPositions[0]?.id;
   const targetProfile = target ? await getTalentPositionAiProfile(target) : null;
-  const rows = targetProfile ? await listRotationRecommendations(targetProfile.positionName, params) : [];
+  const [rawRows, leaderScope] = await Promise.all([
+    targetProfile ? listRotationRecommendations(targetProfile.positionName, params) : Promise.resolve([]),
+    session?.user ? getLeaderSubordinateScope(session.user) : Promise.resolve(null),
+  ]);
+  const rows = leaderScope?.isLeaderScoped
+    ? rawRows.filter((row) =>
+        isSubordinateEmployee(leaderScope, {
+          name: row.candidateName,
+        })
+      )
+    : rawRows;
   const candidateLabels = Object.fromEntries(rows.slice(0, 5).map((row, index) => [
     `CANDIDATE_${String.fromCharCode(65 + index)}`,
     row.candidateName,
@@ -137,13 +151,26 @@ export default async function RotationPage({ searchParams }: { searchParams: Pro
 async function CompetencyMobilityPage({
   params,
   isSuper = false,
+  sessionUser,
 }: {
   params: Record<string, string | undefined>;
   isSuper?: boolean;
+  sessionUser?: { role?: string | null; email?: string | null; name?: string | null } | null;
 }) {
   const options = await getOdTalentFilterOptions();
   const target = params.target || options.targetPositions[0]?.id;
-  const { targetPosition, rows } = await listOdMobilityRecommendations(target, params);
+  const [{ targetPosition, rows: rawRows }, leaderScope] = await Promise.all([
+    listOdMobilityRecommendations(target, params),
+    sessionUser ? getLeaderSubordinateScope(sessionUser) : Promise.resolve(null),
+  ]);
+  const rows = leaderScope?.isLeaderScoped
+    ? rawRows.filter((row) =>
+        isSubordinateEmployee(leaderScope, {
+          nik: row.employeeCode,
+          name: row.employeeName,
+        })
+      )
+    : rawRows;
   const selected = rows.find((row) => row.candidateId === params.analyze) ?? rows[0];
 
   return (

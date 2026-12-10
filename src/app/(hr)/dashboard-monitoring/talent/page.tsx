@@ -11,6 +11,10 @@ import {
 import { redirect } from "next/navigation";
 import { requireAuth } from "@/lib/session";
 import { isRoutePermitted } from "@/lib/menu-catalogue";
+import {
+  getLeaderSubordinateScope,
+  isSubordinateEmployee,
+} from "@/lib/services/leader-scope.service";
 import { ModuleHero } from "@/components/admin/hr-module-ui";
 import { Card, CardContent } from "@/components/ui/card";
 import { getTalentDashboardMetrics } from "@/lib/services/dashboard-analytics.service";
@@ -65,12 +69,25 @@ export default async function DashboardMonitoringTalentPage({
   }
 
   const activeTab = resolveTab(params.tab);
+  const leaderScope = await getLeaderSubordinateScope(session.user);
 
-  const [overviewData, overviewDirectory] =
+  const [overviewData, rawOverviewDirectory] =
     activeTab === "overview"
-      ? await Promise.all([getTalentDashboardMetrics(), listEmployeeDirectory()])
+      ? await Promise.all([getTalentDashboardMetrics(leaderScope), listEmployeeDirectory()])
       : [null, null];
-  const promotionRows = activeTab === "promotion" ? await listPromotionEmployees({}) : null;
+  const overviewDirectory =
+    rawOverviewDirectory && leaderScope.isLeaderScoped
+      ? rawOverviewDirectory.filter((e) =>
+          isSubordinateEmployee(leaderScope, { nik: e.nik, employeeId: e.id, name: e.name })
+        )
+      : rawOverviewDirectory;
+  const rawPromotionRows = activeTab === "promotion" ? await listPromotionEmployees({}) : null;
+  const promotionRows =
+    rawPromotionRows && leaderScope.isLeaderScoped
+      ? rawPromotionRows.filter((r) =>
+          isSubordinateEmployee(leaderScope, { nik: r.employeeId, name: r.name })
+        )
+      : rawPromotionRows;
   const talentDictData = activeTab === "certifications" ? await getTalentDictDashboardData() : null;
   const hsectData = activeTab === "hsect" ? await getHsectDashboardData() : null;
 

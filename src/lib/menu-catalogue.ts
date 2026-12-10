@@ -29,6 +29,18 @@ export const MENU_CATALOGUE: WorkspaceMenuItem[] = [
       { id: "dashboard:talent", label: "Talent Management", href: "/dashboard-monitoring/talent", icon: "UsersRound" },
       { id: "dashboard:learning", label: "Learning & Development", href: "/dashboard-monitoring/learning", icon: "GraduationCap" },
       { id: "dashboard:retire", label: "Retirement", href: "/dashboard-monitoring/retire", icon: "Hourglass" },
+      { id: "dashboard:presentation", label: "Presentation", href: "/dashboard-monitoring/presentation", icon: "Presentation" },
+    ],
+  },
+  {
+    id: "presentation",
+    label: "Presentation",
+    href: "/panelist-presentation",
+    description: "Penugasan panelist, notifikasi email, form penilaian presentasi (Coaching, Assessment, Promotion), dan AI summary",
+    icon: "Presentation",
+    submenus: [
+      { id: "presentation:overview", label: "Monitoring Peserta", href: "/panelist-presentation", icon: "Presentation" },
+      { id: "presentation:assign", label: "Schedule Presentation", href: "/panelist-presentation/assign", icon: "UserPlus" },
     ],
   },
   {
@@ -153,6 +165,17 @@ export function getDefaultRoutesForRole(role?: string | null): string[] {
     const onboarding = MENU_CATALOGUE.find((w) => w.id === "onboarding");
     return onboarding ? onboarding.submenus.map((s) => s.href) : [];
   }
+  if (role === "MANAGER") {
+    return MENU_CATALOGUE.filter((w) => w.id === "od" || w.id === "talent" || w.id === "learning").flatMap((w) =>
+      w.submenus
+        .filter(
+          (s) =>
+            s.href !== "/talent/talent-monitoring" &&
+            s.href !== "/talent/talent-pool"
+        )
+        .map((s) => s.href)
+    );
+  }
   return [];
 }
 
@@ -194,14 +217,18 @@ export function isRoutePermitted(
     }
     if (role === "MANAGER") {
       return (
+        pathname.startsWith("/organization-development") ||
+        pathname.startsWith("/talent") ||
+        pathname.startsWith("/admin/employee-management") ||
         pathname.startsWith("/learning") ||
         pathname.startsWith("/trainings") ||
         pathname.startsWith("/dashboard") ||
-        pathname.startsWith("/choose-role")
+        pathname.startsWith("/choose-role") ||
+        pathname.startsWith("/employee-gateway")
       );
     }
-    if (role === "NEW_HIRE") {
-      return ["/dashboard", "/tasks", "/presentation", "/coaching", "/notifications", "/profile", "/trainings", "/choose-role", "/learning/idp"].some(
+    if (role === "NEW_HIRE" || role === "EMPLOYEE") {
+      return ["/dashboard", "/tasks", "/presentation", "/panelist-scoring", "/coaching", "/notifications", "/profile", "/trainings", "/choose-role", "/learning/idp"].some(
         (r) => pathname === r || pathname.startsWith(`${r}/`)
       );
     }
@@ -217,8 +244,11 @@ export function isRoutePermitted(
     cleanPath === "/workspaces" ||
     cleanPath === "/account" ||
     cleanPath === "/choose-role" ||
+    cleanPath === "/employee-gateway" ||
     cleanPath === "/trainings" ||
-    cleanPath.startsWith("/trainings/")
+    cleanPath.startsWith("/trainings/") ||
+    cleanPath === "/panelist-scoring" ||
+    cleanPath.startsWith("/panelist-scoring/")
   ) {
     return true;
   }

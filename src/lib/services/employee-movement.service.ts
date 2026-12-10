@@ -76,6 +76,7 @@ export interface WeSignSyncSummary {
   incompleteDraftRows: number;
   inserted: number;
   updated: number;
+  cancelled?: number;
   skippedClosed: number;
   skipped: number;
   dryRun?: boolean;
@@ -961,6 +962,17 @@ export async function ingestWeSignMovements(params: {
       };
     });
 
+    let wouldCancel = 0;
+    if (mode === "smart_insert" && normalizedItems.length > 0) {
+      wouldCancel = await prisma.employeeMovement.count({
+        where: {
+          sourceSystem,
+          normalizedStatus: "OPEN_RUNNING",
+          externalKey: { notIn: normalizedItems.map((i) => i.externalKey) },
+        },
+      });
+    }
+
     return {
       receivedRows: params.rawRows.length,
       deduplicatedRows: normalizedItems.length,
@@ -968,6 +980,7 @@ export async function ingestWeSignMovements(params: {
       incompleteDraftRows,
       inserted: wouldInsert,
       updated: wouldUpdate,
+      cancelled: wouldCancel,
       skippedClosed: wouldSkipClosed,
       skipped: params.rawRows.length - normalizedItems.length + wouldSkipClosed,
       dryRun: true,
@@ -980,6 +993,7 @@ export async function ingestWeSignMovements(params: {
 
   let inserted = 0;
   let updated = 0;
+  let cancelled = 0;
   let skippedClosed = 0;
 
   await prisma.$transaction(
@@ -1047,6 +1061,23 @@ export async function ingestWeSignMovements(params: {
           if (saved.id) updated++;
         }
       }
+
+      // Data OPEN_RUNNING yang sudah tidak ada di export penuh WeSign -> tandai CANCELLED (CLOSED_COMPLETED tetap aman)
+      if (mode === "smart_insert" && normalizedItems.length > 0) {
+        const cancelRes = await tx.employeeMovement.updateMany({
+          where: {
+            sourceSystem,
+            normalizedStatus: "OPEN_RUNNING",
+            externalKey: { notIn: normalizedItems.map((i) => i.externalKey) },
+          },
+          data: {
+            normalizedStatus: "CANCELLED",
+            rawStatus: "Cancelled (Dihapus dari WeSign)",
+            syncedAt: new Date(),
+          },
+        });
+        cancelled = cancelRes.count;
+      }
     },
     { maxWait: 10000, timeout: 60000 }
   );
@@ -1058,6 +1089,7 @@ export async function ingestWeSignMovements(params: {
     incompleteDraftRows,
     inserted,
     updated,
+    cancelled,
     skippedClosed,
     skipped: params.rawRows.length - normalizedItems.length + skippedClosed,
     dryRun: false,

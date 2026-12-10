@@ -1,8 +1,13 @@
 import Link from "next/link";
 import { ArrowLeft, Milestone } from "lucide-react";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { ModuleHero } from "@/components/admin/hr-module-ui";
 import { Button } from "@/components/ui/button";
+import { getSession } from "@/lib/session";
+import {
+  getLeaderSubordinateScope,
+  isSubordinateEmployee,
+} from "@/lib/services/leader-scope.service";
 import { listEmployeeDirectory } from "@/lib/services/employee-directory.service";
 import { listValidCareerTargetPositionsForAi } from "@/lib/services/career-options-sync.service";
 import { CareerPathAiPanel } from "@/components/admin/career-path-ai-panel";
@@ -17,10 +22,23 @@ export default async function EmployeeCareerPathPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
-  const [{ id }, filters] = await Promise.all([params, searchParams]);
-  const employees = await listEmployeeDirectory();
+  const [{ id }, filters, session] = await Promise.all([params, searchParams, getSession()]);
+  const [employees, leaderScope] = await Promise.all([
+    listEmployeeDirectory(),
+    session?.user ? getLeaderSubordinateScope(session.user) : Promise.resolve(null),
+  ]);
   const selectedEmployee = employees.find((employee) => employee.id === id);
   if (!selectedEmployee) notFound();
+  if (
+    leaderScope?.isLeaderScoped &&
+    !isSubordinateEmployee(leaderScope, {
+      nik: selectedEmployee.nik,
+      employeeId: selectedEmployee.id,
+      name: selectedEmployee.name,
+    })
+  ) {
+    redirect("/talent/career-path");
+  }
 
   const [latestAiAnalysis, targetCatalogMeta] = await Promise.all([
     getLatestTalentAiAnalysisForEmployee({ analysisType: "CAREER_PATH", employeeId: selectedEmployee.id }),

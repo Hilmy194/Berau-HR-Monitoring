@@ -1,6 +1,10 @@
 import { redirect } from "next/navigation";
 import { requireAuth } from "@/lib/session";
 import { isRoutePermitted } from "@/lib/menu-catalogue";
+import {
+  getLeaderSubordinateScope,
+  isSubordinateEmployee,
+} from "@/lib/services/leader-scope.service";
 import { Hourglass, Pencil } from "lucide-react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
@@ -24,11 +28,19 @@ export default async function RetirementMonitoringPage({ searchParams }: { searc
   delete filtersWithoutBu.businessUnit;
   delete filtersWithoutBu.bu;
 
-  const [rows, allRowsForCounts, options] = await Promise.all([
+  const [rawRows, rawAllRowsForCounts, options, leaderScope] = await Promise.all([
     listRetirementMonitoring(filters),
     listRetirementMonitoring(filtersWithoutBu),
     getEmployeeFilterOptions(),
+    getLeaderSubordinateScope(session.user),
   ]);
+
+  const rows = leaderScope.isLeaderScoped
+    ? rawRows.filter((r) => isSubordinateEmployee(leaderScope, { nik: r.employeeId, name: r.name }))
+    : rawRows;
+  const allRowsForCounts = leaderScope.isLeaderScoped
+    ? rawAllRowsForCounts.filter((r) => isSubordinateEmployee(leaderScope, { nik: r.employeeId, name: r.name }))
+    : rawAllRowsForCounts;
 
   const isAllWindow = filters.window === "all";
   const activeBu = (filters.businessUnit ?? filters.bu ?? "ALL").toUpperCase();

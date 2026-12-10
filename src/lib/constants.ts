@@ -134,6 +134,7 @@ export const NAV_ITEMS = {
     },
     { label: "Learning & Development", href: "/dashboard-monitoring/learning", icon: "GraduationCap" },
     { label: "Retirement", href: "/dashboard-monitoring/retire", icon: "Hourglass" },
+    { label: "Presentation", href: "/dashboard-monitoring/presentation", icon: "Presentation" },
   ],
   recruitment: [
     { label: "Onboarding Overview", href: "/recruitment", icon: "BriefcaseBusiness" },
@@ -182,6 +183,10 @@ export const NAV_ITEMS = {
     { label: "Retire Overview", href: "/retire", icon: "Hourglass" },
     { label: "Notifications", href: "/retire/notifications", icon: "BellRing" },
     { label: "Retirement Monitoring", href: "/retire/retirement-monitoring", icon: "ClipboardList" },
+  ],
+  presentation: [
+    { label: "Monitoring Peserta", href: "/panelist-presentation", icon: "Presentation" },
+    { label: "Schedule Presentation", href: "/panelist-presentation/assign", icon: "UserPlus" },
   ],
 } as const;
 

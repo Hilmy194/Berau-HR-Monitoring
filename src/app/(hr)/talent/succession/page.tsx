@@ -12,6 +12,10 @@ import { isAdmin } from "@/lib/roles";
 import { listEmployeeMaster } from "@/lib/services/hr-modules.service";
 import { canAccessWorkspace } from "@/lib/workspace-access";
 import { WORKSPACE } from "@/lib/workspaces";
+import {
+  getLeaderSubordinateScope,
+  isSubordinateEmployee,
+} from "@/lib/services/leader-scope.service";
 
 export const metadata = {
   title: "Succession Planning - Harmoni",
@@ -24,10 +28,34 @@ export default async function SuccessionPlanningPage() {
     isAdmin(session.user.role) ||
     (await canAccessWorkspace(session.user.id, session.user.role, WORKSPACE.TALENT, "EDITOR"));
 
-  const [targets, allEmployees] = await Promise.all([
+  const [rawTargets, rawAllEmployees, leaderScope] = await Promise.all([
     getSuccessionPipelineFromDb(),
     listEmployeeMaster(),
+    getLeaderSubordinateScope(session.user),
   ]);
+  const allEmployees = leaderScope.isLeaderScoped
+    ? rawAllEmployees.filter((e) =>
+        isSubordinateEmployee(leaderScope, {
+          nik: e.employeeId,
+          name: e.name,
+        })
+      )
+    : rawAllEmployees;
+  const targets = leaderScope.isLeaderScoped
+    ? rawTargets.filter(
+        (t) =>
+          isSubordinateEmployee(leaderScope, {
+            nik: t.incumbentNik,
+            name: t.incumbentName,
+          }) ||
+          t.successors.some((s) =>
+            isSubordinateEmployee(leaderScope, {
+              nik: s.nik,
+              name: s.name,
+            })
+          )
+      )
+    : rawTargets;
   const summary = getSuccessionSummary(targets);
   const successors = listAllSuccessorsDirectory(targets);
   const history = await listSuccessionHistory();

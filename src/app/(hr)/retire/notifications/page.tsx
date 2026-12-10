@@ -1,6 +1,10 @@
 import { redirect } from "next/navigation";
 import { requireAuth } from "@/lib/session";
 import { isRoutePermitted } from "@/lib/menu-catalogue";
+import {
+  getLeaderSubordinateScope,
+  isSubordinateEmployee,
+} from "@/lib/services/leader-scope.service";
 import { BellRing, Hourglass } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -16,7 +20,15 @@ export default async function RetirementNotificationsPage() {
     redirect("/admin");
   }
 
-  const notifications = await listRetirementNotifications();
+  const [allNotifications, leaderScope] = await Promise.all([
+    listRetirementNotifications(),
+    getLeaderSubordinateScope(session.user),
+  ]);
+  const notifications = leaderScope.isLeaderScoped
+    ? allNotifications.filter((item) =>
+        isSubordinateEmployee(leaderScope, { name: item.employeeName })
+      )
+    : allNotifications;
 
   return (
     <div className="space-y-6">

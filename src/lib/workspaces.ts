@@ -14,6 +14,7 @@ export const WORKSPACE = {
   TALENT: "TALENT",
   LEARNING: "LEARNING",
   RETIRE: "RETIRE",
+  PRESENTATION: "PRESENTATION",
   PROBATION: "PROBATION",
 } as const;
 
@@ -77,6 +78,13 @@ export const HR_WORKSPACES: readonly WorkspaceDefinition[] = [
     description: "Retirement monitoring & workforce transition",
     routes: ["/retire"],
     navigation: NAV_ITEMS.retire,
+  },
+  {
+    key: WORKSPACE.PRESENTATION,
+    label: "Presentation",
+    description: "Penugasan panelist, form penilaian & AI summary",
+    routes: ["/panelist-presentation"],
+    navigation: NAV_ITEMS.presentation,
   },
 ] as const;
 

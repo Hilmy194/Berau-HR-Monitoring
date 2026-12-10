@@ -94,6 +94,47 @@ export function CertificationsBranchExplorer({
   }, [rows]);
 
   const [selectedCat, setSelectedCat] = useState<string>("ALL");
+  const [selectedLicense, setSelectedLicense] = useState<string>("ALL");
+  const [selectedInternal, setSelectedInternal] = useState<string>("ALL");
+  const [selectedExternal, setSelectedExternal] = useState<string>("ALL");
+  const [selectedLocation, setSelectedLocation] = useState<string>("ALL");
+
+  const filterOptions = useMemo(() => {
+    const licenses = new Set<string>();
+    const internals = new Set<string>();
+    const externals = new Set<string>();
+    const locations = new Set<string>();
+
+    for (const r of rows) {
+      if (r.license && r.license.trim() && r.license.trim() !== "-") {
+        licenses.add(r.license.trim());
+      }
+      for (const item of splitInternal(r.internalCertificates)) {
+        if (item !== "-") internals.add(item);
+      }
+      for (const item of splitExternal(r.externalCertificates)) {
+        if (item !== "-") externals.add(item);
+      }
+      if (r.location && r.location.trim() && r.location.trim() !== "-") {
+        locations.add(r.location.trim());
+      }
+    }
+
+    return {
+      licenses: Array.from(licenses).sort((a, b) => a.localeCompare(b)),
+      internals: Array.from(internals).sort((a, b) => a.localeCompare(b)),
+      externals: Array.from(externals).sort((a, b) => a.localeCompare(b)),
+      locations: Array.from(locations).sort((a, b) => a.localeCompare(b)),
+    };
+  }, [rows]);
+
+  const hasActiveFilters =
+    selectedCat !== "ALL" ||
+    selectedLicense !== "ALL" ||
+    selectedInternal !== "ALL" ||
+    selectedExternal !== "ALL" ||
+    selectedLocation !== "ALL" ||
+    localSearch.trim().length > 0;
 
   const filteredRows = useMemo(() => {
     const q = localSearch.trim().toLowerCase();
@@ -101,16 +142,58 @@ export function CertificationsBranchExplorer({
       if (selectedCat !== "ALL" && String(r.categoryNumber) !== selectedCat) {
         return false;
       }
+      if (selectedLicense === "HAS_ANY" && (!r.license || r.license.trim() === "-")) {
+        return false;
+      }
+      if (selectedLicense !== "ALL" && selectedLicense !== "HAS_ANY") {
+        if ((r.license || "").trim() !== selectedLicense) return false;
+      }
+
+      const intList = splitInternal(r.internalCertificates).filter((x) => x !== "-");
+      if (selectedInternal === "HAS_ANY" && intList.length === 0) return false;
+      if (selectedInternal === "NONE" && intList.length > 0) return false;
+      if (
+        selectedInternal !== "ALL" &&
+        selectedInternal !== "HAS_ANY" &&
+        selectedInternal !== "NONE"
+      ) {
+        if (!intList.includes(selectedInternal)) return false;
+      }
+
+      const extList = splitExternal(r.externalCertificates).filter((x) => x !== "-");
+      if (selectedExternal === "HAS_ANY" && extList.length === 0) return false;
+      if (selectedExternal === "NONE" && extList.length > 0) return false;
+      if (
+        selectedExternal !== "ALL" &&
+        selectedExternal !== "HAS_ANY" &&
+        selectedExternal !== "NONE"
+      ) {
+        if (!extList.includes(selectedExternal)) return false;
+      }
+
+      if (selectedLocation !== "ALL" && (r.location || "").trim() !== selectedLocation) {
+        return false;
+      }
+
       if (!q) return true;
       return (
         r.workPermitPosition.toLowerCase().includes(q) ||
         r.category.toLowerCase().includes(q) ||
         (r.license || "").toLowerCase().includes(q) ||
         (r.internalCertificates || "").toLowerCase().includes(q) ||
-        (r.externalCertificates || "").toLowerCase().includes(q)
+        (r.externalCertificates || "").toLowerCase().includes(q) ||
+        (r.location || "").toLowerCase().includes(q)
       );
     });
-  }, [rows, selectedCat, localSearch]);
+  }, [
+    rows,
+    selectedCat,
+    selectedLicense,
+    selectedInternal,
+    selectedExternal,
+    selectedLocation,
+    localSearch,
+  ]);
 
   const activeIndex = useMemo(
     () => (activeId ? filteredRows.findIndex((r) => r.id === activeId) : -1),
@@ -179,6 +262,88 @@ export function CertificationsBranchExplorer({
               Dokumen: S-HCT-04.01 Rev. 3
             </Badge>
           </div>
+        </div>
+
+        {/* Additional Dropdown Filters */}
+        <div className="grid gap-2.5 border-t border-slate-100 pt-3 sm:grid-cols-2 lg:grid-cols-5">
+          <select
+            aria-label="Filter Lisensi"
+            value={selectedLicense}
+            onChange={(e) => setSelectedLicense(e.target.value)}
+            className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-medium text-slate-700 focus:bg-white focus:outline-none focus:border-emerald-500"
+          >
+            <option value="ALL">Semua Lisensi</option>
+            <option value="HAS_ANY">Wajib Lisensi</option>
+            {filterOptions.licenses.map((lic) => (
+              <option key={lic} value={lic}>
+                {lic}
+              </option>
+            ))}
+          </select>
+
+          <select
+            aria-label="Filter Sertifikat Internal"
+            value={selectedInternal}
+            onChange={(e) => setSelectedInternal(e.target.value)}
+            className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-medium text-slate-700 focus:bg-white focus:outline-none focus:border-emerald-500"
+          >
+            <option value="ALL">Semua Sertifikat Internal</option>
+            <option value="HAS_ANY">Ada Sertifikat Internal</option>
+            <option value="NONE">Tanpa Sertifikat Internal</option>
+            {filterOptions.internals.map((item) => (
+              <option key={item} value={item}>
+                {item}
+              </option>
+            ))}
+          </select>
+
+          <select
+            aria-label="Filter Sertifikat Eksternal"
+            value={selectedExternal}
+            onChange={(e) => setSelectedExternal(e.target.value)}
+            className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-medium text-slate-700 focus:bg-white focus:outline-none focus:border-emerald-500"
+          >
+            <option value="ALL">Semua Sertifikat Eksternal</option>
+            <option value="HAS_ANY">Ada Sertifikat Eksternal</option>
+            <option value="NONE">Tanpa Sertifikat Eksternal</option>
+            {filterOptions.externals.map((item) => (
+              <option key={item} value={item}>
+                {item}
+              </option>
+            ))}
+          </select>
+
+          <select
+            aria-label="Filter Lokasi"
+            value={selectedLocation}
+            onChange={(e) => setSelectedLocation(e.target.value)}
+            className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-medium text-slate-700 focus:bg-white focus:outline-none focus:border-emerald-500"
+          >
+            <option value="ALL">Semua Lokasi</option>
+            {filterOptions.locations.map((loc) => (
+              <option key={loc} value={loc}>
+                {loc}
+              </option>
+            ))}
+          </select>
+
+          <Button
+            type="button"
+            variant="outline"
+            disabled={!hasActiveFilters}
+            onClick={() => {
+              setSelectedCat("ALL");
+              setSelectedLicense("ALL");
+              setSelectedInternal("ALL");
+              setSelectedExternal("ALL");
+              setSelectedLocation("ALL");
+              setLocalSearch("");
+            }}
+            className="h-9 w-full rounded-xl border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-100 disabled:opacity-45"
+          >
+            <X className="mr-1.5 h-3.5 w-3.5" />
+            Reset Filter
+          </Button>
         </div>
 
         {/* Category Tabs */}

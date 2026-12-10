@@ -4,11 +4,25 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ModuleHero } from "@/components/admin/hr-module-ui";
 import { listPicTaskNotifications } from "@/lib/services/notification.service";
 import { formatDate } from "@/lib/utils";
+import { requireAuth } from "@/lib/session";
+import {
+  getLeaderSubordinateScope,
+  isSubordinateEmployee,
+} from "@/lib/services/leader-scope.service";
 
 export const metadata = { title: "Onboarding Notifications - Harmoni" };
 
 export default async function RecruitmentNotificationsPage() {
-  const notifications = await listPicTaskNotifications();
+  const session = await requireAuth();
+  const [rawNotifications, leaderScope] = await Promise.all([
+    listPicTaskNotifications(),
+    getLeaderSubordinateScope(session.user),
+  ]);
+  const notifications = leaderScope.isLeaderScoped
+    ? rawNotifications.filter((item) =>
+        isSubordinateEmployee(leaderScope, { name: item.employeeName })
+      )
+    : rawNotifications;
 
   return (
     <div className="space-y-6">

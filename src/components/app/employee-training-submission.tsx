@@ -597,6 +597,18 @@ export function EmployeeTrainingSubmission({
                   </TableBody>
                 </Table>
               </div>
+              {/* Info Penyesuaian IDP 70:20 */}
+              <div className="rounded-xl border border-slate-200 border-l-4 border-l-purple-600 bg-slate-50/90 px-4 py-3 text-xs shadow-2xs">
+                <p className="font-bold uppercase tracking-wide text-purple-700">
+                  Ingin Mengubah IDP 70:20?
+                </p>
+                <p className="mt-1 text-slate-700 leading-relaxed">
+                  Program <span className="font-semibold text-slate-900">70% Experiential</span> dan{" "}
+                  <span className="font-semibold text-slate-900">20% Social</span> disusun dan dikelola oleh Atasan / HR. Untuk mengubah atau menyesuaikan rencana tersebut, silakan diskusikan dengan{" "}
+                  <span className="font-semibold text-purple-700">Atasan Langsung</span> atau hubungi tim{" "}
+                  <span className="font-semibold text-purple-700">HR / Learning &amp; Development</span>.
+                </p>
+              </div>
             </div>
           )}
         </TabsContent>
@@ -838,6 +850,18 @@ export function EmployeeTrainingSubmission({
                   ))}
                 </TableBody>
               </Table>
+              {/* Info Penyesuaian IDP 70:20 */}
+              <div className="rounded-xl border border-slate-200 border-l-4 border-l-purple-600 bg-slate-50/90 px-4 py-3 text-xs shadow-2xs">
+                <p className="font-bold uppercase tracking-wide text-purple-700">
+                  Ingin Mengubah IDP 70:20?
+                </p>
+                <p className="mt-1 text-slate-700 leading-relaxed">
+                  Program <span className="font-semibold text-slate-900">70% Experiential</span> dan{" "}
+                  <span className="font-semibold text-slate-900">20% Social</span> disusun dan dikelola oleh Atasan / HR. Untuk mengubah atau menyesuaikan rencana tersebut, silakan diskusikan dengan{" "}
+                  <span className="font-semibold text-purple-700">Atasan Langsung</span> atau hubungi tim{" "}
+                  <span className="font-semibold text-purple-700">HR / Learning &amp; Development</span>.
+                </p>
+              </div>
             </div>
           )}
         </TabsContent>
@@ -1010,6 +1034,20 @@ export function EmployeeTrainingSubmission({
                     <div className="rounded-xl border border-purple-200 bg-purple-50/50 p-3.5 text-xs space-y-1">
                       <p className="font-semibold text-purple-950">Konteks Rekomendasi IDP</p>
                       <p className="text-purple-900/90 leading-relaxed">{detailTarget.data.reason}</p>
+                    </div>
+                  )}
+
+                  {isRec && detailTarget.data.activityType !== "FORMAL_10" && (
+                    <div className="rounded-xl border border-slate-200 border-l-4 border-l-purple-600 bg-slate-50/90 px-4 py-3 text-xs shadow-2xs">
+                      <p className="font-bold uppercase tracking-wide text-purple-700">
+                        Ingin Mengubah IDP 70:20?
+                      </p>
+                      <p className="mt-1 text-slate-700 leading-relaxed">
+                        Aktivitas <span className="font-semibold text-slate-900">70% Experiential</span> &amp;{" "}
+                        <span className="font-semibold text-slate-900">20% Social</span> tidak dapat diedit langsung oleh karyawan. Untuk perubahan, silakan hubungi{" "}
+                        <span className="font-semibold text-purple-700">Atasan Langsung</span> atau tim{" "}
+                        <span className="font-semibold text-purple-700">HR / Learning &amp; Development</span>.
+                      </p>
                     </div>
                   )}
 

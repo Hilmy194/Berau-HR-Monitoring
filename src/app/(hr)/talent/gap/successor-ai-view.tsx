@@ -32,16 +32,57 @@ import {
 import { listEmployeeMaster, type EmployeeMaster } from "@/lib/services/hr-modules.service";
 import { cn } from "@/lib/utils";
 
+import {
+  isSubordinateEmployee,
+  type LeaderSubordinateScope,
+} from "@/lib/services/leader-scope.service";
+
 interface SuccessorAiViewProps {
   filters: Record<string, string | undefined>;
   isSuper: boolean;
+  leaderScope?: LeaderSubordinateScope | null;
 }
 
-export async function SuccessorAiView({ filters, isSuper }: SuccessorAiViewProps) {
-  const [pipeline, allEmployees] = await Promise.all([
+export async function SuccessorAiView({ filters, isSuper, leaderScope }: SuccessorAiViewProps) {
+  const [rawPipeline, rawAllEmployees] = await Promise.all([
     getSuccessionPipeline(),
     listEmployeeMaster(),
   ]);
+
+  const allEmployees = leaderScope?.isLeaderScoped
+    ? rawAllEmployees.filter((emp) =>
+        isSubordinateEmployee(leaderScope, {
+          nik: emp.employeeId,
+          employeeId: emp.profileId,
+          name: emp.name,
+        })
+      )
+    : rawAllEmployees;
+
+  const pipeline = leaderScope?.isLeaderScoped
+    ? rawPipeline
+        .map((t) => ({
+          ...t,
+          successors: t.successors.filter((s) =>
+            isSubordinateEmployee(leaderScope, { nik: s.nik, name: s.name })
+          ),
+        }))
+        .filter(
+          (t) =>
+            isSubordinateEmployee(leaderScope, {
+              nik: t.incumbentNik,
+              name: t.incumbentName,
+            }) || t.successors.length > 0
+        )
+    : rawPipeline;
+
+  if (!pipeline.length) {
+    return (
+      <div className="rounded-xl border border-dashed bg-white px-6 py-10 text-center text-sm text-muted-foreground shadow-sm">
+        Belum ada kandidat suksesor pada tim di bawah struktur Anda.
+      </div>
+    );
+  }
 
   // Determine active target incumbent
   const selectedIncumbentParam = filters.incumbent || pipeline[0]?.id;

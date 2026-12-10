@@ -9,11 +9,22 @@ import { getReportingStructure } from "@/lib/services/reporting-structure.servic
 export const metadata = { title: "Struktur Organisasi - Harmoni" };
 export const dynamic = "force-dynamic";
 
+import { requireAuth } from "@/lib/session";
+import { getLeaderSubordinateScope } from "@/lib/services/leader-scope.service";
+
 export default async function OrganizationStructurePage() {
-  const [forest, reportingData] = await Promise.all([
+  const session = await requireAuth();
+  const [forest, reportingData, leaderScope] = await Promise.all([
     getOrganizationStructureForest(),
     getReportingStructure(),
+    getLeaderSubordinateScope(session.user),
   ]);
+  if (leaderScope.isLeaderScoped) {
+    reportingData.roots = leaderScope.subtreeRoot ? [leaderScope.subtreeRoot] : [];
+    reportingData.totalEmployees = leaderScope.subtreeRoot
+      ? leaderScope.subtreeRoot.totalSubordinatesCount + 1
+      : 0;
+  }
   const integrated = forest.source === "HR_CORE";
 
   return (

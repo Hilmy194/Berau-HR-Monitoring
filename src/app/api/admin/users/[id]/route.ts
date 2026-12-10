@@ -14,6 +14,7 @@ const updateUserSchema = z.object({
       ROLE.HR_ADMIN,
       ROLE.MANAGER,
       ROLE.HR_USER,
+      ROLE.EMPLOYEE,
       ROLE.NEW_HIRE,
     ])
     .optional(),

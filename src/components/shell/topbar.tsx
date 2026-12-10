@@ -34,8 +34,10 @@ export function Topbar({ user, items, onNavigate }: TopbarProps) {
     .find((i) => currentPath === i.href || currentPath.startsWith(i.href + "/"));
   const adminUser = isAdmin(user.role);
   const isSuper = user.role === ROLE.SUPER_ADMIN;
-  const roleLabel = ROLE_LABELS[user.role as keyof typeof ROLE_LABELS] ?? user.role;
-  const accountHome = getDefaultDestination(user.role);
+  const roleLabel = adminUser
+    ? (ROLE_LABELS[user.role as keyof typeof ROLE_LABELS] ?? user.role)
+    : "Karyawan";
+  const hasAssignedMenus = Array.isArray(user.allowedRoutes) && user.allowedRoutes.length > 0;
 
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b bg-background/95 backdrop-blur px-4 lg:px-8">
@@ -117,18 +119,18 @@ export function Topbar({ user, items, onNavigate }: TopbarProps) {
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             {adminUser && (
-              <DropdownMenuItem asChild>
-                <Link href="/admin" onClick={(event: MouseEvent<HTMLAnchorElement>) => onNavigate?.("/admin", event)} className="cursor-pointer">
-                  <MenuSquare className="h-4 w-4" /> Menu Admin
-                </Link>
-              </DropdownMenuItem>
-            )}
-            {(adminUser || user.role === ROLE.MANAGER) && (
-              <DropdownMenuItem asChild>
-                <Link href="/choose-role" className="cursor-pointer font-medium text-emerald-800 bg-emerald-50/70 hover:bg-emerald-100/70">
-                  <UserCircle className="h-4 w-4 text-emerald-700" /> Ganti Peran (Role Gateway)
-                </Link>
-              </DropdownMenuItem>
+              <>
+                <DropdownMenuItem asChild>
+                  <Link href="/admin" onClick={(event: MouseEvent<HTMLAnchorElement>) => onNavigate?.("/admin", event)} className="cursor-pointer">
+                    <MenuSquare className="h-4 w-4" /> Menu Admin
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link href="/choose-role" className="cursor-pointer font-medium text-emerald-800 bg-emerald-50/70 hover:bg-emerald-100/70">
+                    <UserCircle className="h-4 w-4 text-emerald-700" /> Ganti Peran (Role Gateway)
+                  </Link>
+                </DropdownMenuItem>
+              </>
             )}
             {isSuper && (
               <DropdownMenuItem asChild>
@@ -137,10 +139,17 @@ export function Topbar({ user, items, onNavigate }: TopbarProps) {
                 </Link>
               </DropdownMenuItem>
             )}
+            {!adminUser && hasAssignedMenus && (
+              <DropdownMenuItem asChild>
+                <Link href="/employee-gateway" onClick={(event: MouseEvent<HTMLAnchorElement>) => onNavigate?.("/employee-gateway", event)} className="cursor-pointer font-medium text-emerald-800 bg-emerald-50/70 hover:bg-emerald-100/70">
+                  <MenuSquare className="h-4 w-4 text-emerald-700" /> Pilih Workspace
+                </Link>
+              </DropdownMenuItem>
+            )}
             {!adminUser && (
               <DropdownMenuItem asChild>
-                <Link href={accountHome} onClick={(event: MouseEvent<HTMLAnchorElement>) => onNavigate?.(accountHome, event)} className="cursor-pointer">
-                  <UserCircle className="h-4 w-4" /> {user.role === ROLE.NEW_HIRE ? "My Dashboard" : "Workspace"}
+                <Link href="/trainings" onClick={(event: MouseEvent<HTMLAnchorElement>) => onNavigate?.("/trainings", event)} className="cursor-pointer">
+                  <UserCircle className="h-4 w-4" /> My Employee Workspace
                 </Link>
               </DropdownMenuItem>
             )}

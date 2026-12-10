@@ -5,6 +5,7 @@ import { ROLE } from "@/lib/roles";
 import { isRoutePermitted } from "@/lib/menu-catalogue";
 import { listDevelopmentProgramEmployees, listPromotionEmployees, listSkillGapEmployees } from "@/lib/services/hr-modules.service";
 import { listTalentMonitoringEmployees } from "@/lib/services/talent-monitoring.service";
+import { getLeaderSubordinateScope, isSubordinateEmployee } from "@/lib/services/leader-scope.service";
 import { getSuccessionSummary } from "@/lib/services/succession.service";
 
 export const metadata = { title: "Talent - Harmoni" };
@@ -14,12 +15,22 @@ export default async function TalentPage() {
   const canSeeTalentMonitoring = session.user.role === ROLE.SUPER_ADMIN;
   const successionSummary = getSuccessionSummary();
 
-  const [promotion, dp, gaps, talentMonitoring] = await Promise.all([
+  const [rawPromotion, rawDp, rawGaps, talentMonitoring, leaderScope] = await Promise.all([
     listPromotionEmployees(),
     listDevelopmentProgramEmployees(),
     listSkillGapEmployees(),
     canSeeTalentMonitoring ? listTalentMonitoringEmployees() : Promise.resolve([]),
+    getLeaderSubordinateScope(session.user),
   ]);
+  const promotion = leaderScope.isLeaderScoped
+    ? rawPromotion.filter((e) => isSubordinateEmployee(leaderScope, { nik: e.employeeId, name: e.name }))
+    : rawPromotion;
+  const dp = leaderScope.isLeaderScoped
+    ? rawDp.filter((e) => isSubordinateEmployee(leaderScope, { employeeId: e.profileId, name: e.employeeName }))
+    : rawDp;
+  const gaps = leaderScope.isLeaderScoped
+    ? rawGaps.filter((e) => isSubordinateEmployee(leaderScope, { employeeId: e.profileId, name: e.employeeName }))
+    : rawGaps;
 
   return (
     <div className="space-y-6">

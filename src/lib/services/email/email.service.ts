@@ -5,6 +5,11 @@ interface EmailPayload {
   subject: string;
   html: string;
   text?: string;
+  icalEvent?: {
+    filename?: string;
+    method?: string;
+    content: string;
+  };
 }
 
 let transporter: nodemailer.Transporter | null = null;
@@ -31,7 +36,7 @@ function getTransporter() {
   return transporter;
 }
 
-export async function sendHarmoniEmail({ to, subject, html, text }: EmailPayload) {
+export async function sendHarmoniEmail({ to, subject, html, text, icalEvent }: EmailPayload) {
   try {
     const mailer = getTransporter();
     const fromName = process.env.SMTP_FROM_NAME || "Harmoni System";
@@ -43,6 +48,7 @@ export async function sendHarmoniEmail({ to, subject, html, text }: EmailPayload
       subject,
       html,
       text: text || html.replace(/<[^>]+>/g, ""),
+      ...(icalEvent ? { icalEvent } : {}),
     });
 
     console.log(`[Harmoni Email] Sent successfully to ${to} (MessageId: ${info.messageId})`);

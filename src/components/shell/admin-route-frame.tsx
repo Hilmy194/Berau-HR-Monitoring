@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { ArrowLeft, Lock, ShieldAlert } from "lucide-react";
 import { AppShell } from "@/components/shell/app-shell";
 import { getWorkspaceForPath, HR_WORKSPACES } from "@/lib/workspaces";
-import { ROLE } from "@/lib/roles";
+import { ROLE, isAdmin } from "@/lib/roles";
 import { isRoutePermitted } from "@/lib/menu-catalogue";
 import { Button } from "@/components/ui/button";
 
@@ -52,13 +52,25 @@ export function AdminRouteFrame({ user, children }: AdminRouteFrameProps) {
       {permitted ? (
         children
       ) : (
-        <LockedPageFallback userEmail={user.email} path={currentPath} />
+        <LockedPageFallback
+          userEmail={user.email}
+          path={currentPath}
+          backHref={isAdmin(user.role) ? "/admin" : "/employee-gateway"}
+        />
       )}
     </AppShell>
   );
 }
 
-function LockedPageFallback({ userEmail, path }: { userEmail: string; path: string }) {
+function LockedPageFallback({
+  userEmail,
+  path,
+  backHref,
+}: {
+  userEmail: string;
+  path: string;
+  backHref: string;
+}) {
   return (
     <div className="flex min-h-[60vh] flex-col items-center justify-center p-6 text-center">
       <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-amber-100 text-amber-700 shadow-inner">
@@ -80,7 +92,7 @@ function LockedPageFallback({ userEmail, path }: { userEmail: string; path: stri
       </div>
       <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
         <Button asChild className="gap-2 bg-emerald-600 hover:bg-emerald-700 text-white">
-          <Link href="/admin">
+          <Link href={backHref}>
             <ArrowLeft className="h-4 w-4" />
             Kembali ke Menu Utama
           </Link>

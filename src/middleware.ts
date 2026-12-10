@@ -3,16 +3,35 @@ import { NextResponse } from "next/server";
 import { canAccessAdminPath, getDefaultDestination } from "@/lib/roles";
 import { isRoutePermitted } from "@/lib/menu-catalogue";
 
+function resolvePublicOrigin(req: { headers: Headers; url: string; nextUrl: { protocol: string } }): string {
+  const fwdHost = req.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
+  const fwdProto = req.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() || "https";
+  if (fwdHost && !fwdHost.startsWith("localhost") && !fwdHost.startsWith("127.0.0.1")) {
+    return `${fwdProto}://${fwdHost}`;
+  }
+  const host = req.headers.get("host")?.trim();
+  if (host && !host.startsWith("localhost") && !host.startsWith("127.0.0.1")) {
+    const proto = req.nextUrl.protocol.replace(":", "") || "https";
+    return `${proto}://${host}`;
+  }
+  const envUrl = process.env.NEXTAUTH_URL || process.env.HARMONI_URL;
+  if (envUrl && !envUrl.includes("localhost") && !envUrl.includes("127.0.0.1")) {
+    return envUrl.replace(/\/$/, "");
+  }
+  return req.url;
+}
+
 export default withAuth(
   function middleware(req) {
     const token = req.nextauth.token;
     const path = req.nextUrl.pathname;
     const role = token?.role as string | undefined;
     const allowed = Array.isArray(token?.allowedRoutes) ? (token.allowedRoutes as string[]) : null;
+    const origin = resolvePublicOrigin(req);
 
     // Redirect logged-in users away from auth pages
     if (path === "/login" && token) {
-      return NextResponse.redirect(new URL(getDefaultDestination(role), req.url));
+      return NextResponse.redirect(new URL(getDefaultDestination(role), origin));
     }
 
     // The five HR workspaces have database-backed membership checks in their
@@ -20,21 +39,21 @@ export default withAuth(
     const hasBackofficeAccess =
       canAccessAdminPath(path, role) || (allowed ? isRoutePermitted(path, role, allowed) : false);
     if ((path.startsWith("/admin") || path.startsWith("/recruitment")) && !hasBackofficeAccess) {
-      return NextResponse.redirect(new URL(getDefaultDestination(role), req.url));
+      return NextResponse.redirect(new URL(getDefaultDestination(role), origin));
     }
 
     if (
       path.startsWith("/organization-development/goal-setting") &&
       role !== "SUPER_ADMIN"
     ) {
-      return NextResponse.redirect(new URL("/organization-development", req.url));
+      return NextResponse.redirect(new URL("/organization-development", origin));
     }
 
     if (
       (path.startsWith("/talent/talent-monitoring") || path.startsWith("/talent/talent-pool")) &&
       role !== "SUPER_ADMIN"
     ) {
-      return NextResponse.redirect(new URL("/talent", req.url));
+      return NextResponse.redirect(new URL("/talent", origin));
     }
 
     return NextResponse.next();

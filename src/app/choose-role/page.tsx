@@ -31,6 +31,12 @@ export default async function ChooseRolePage() {
     session.user.role === ROLE.HR_ADMIN ||
     session.user.role === ROLE.HR_USER;
 
+  // Non-HR (Karyawan / Leader) langsung masuk ke Employee Gateway
+  // (yang otomatis mengarah ke My Employee Workspace bila belum di-assign menu HR).
+  if (!isHrAdmin) {
+    redirect("/employee-gateway");
+  }
+
   const allEmployeesMaster = await listBigQueryEmployeeDirectoryOptions().catch(() => []);
   const employeeInDakar = resolveEmployeeForSession(
     allEmployeesMaster.map((e) => ({

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { assertAdmin } from "@/lib/api-guard";
 import {
   MenuKey,
   getPicConfigs,
@@ -7,6 +8,9 @@ import {
 } from "@/lib/services/email/reminder-digest.service";
 
 export async function GET() {
+  const guard = await assertAdmin();
+  if (guard.error) return guard.error;
+
   try {
     const picConfigs = getPicConfigs();
     return NextResponse.json({
@@ -23,6 +27,9 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  const guard = await assertAdmin();
+  if (guard.error) return guard.error;
+
   try {
     const body = await req.json().catch(() => ({}));
     const { menu, targetEmailOverride } = body as {

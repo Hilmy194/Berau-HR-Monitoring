@@ -137,15 +137,22 @@ export default async function LearningIdpPage({
   const isLeaderWithSubordinates = directSubordinatesFromSO.length > 0;
   const canApprove = Boolean(isLeaderMode && isLeaderWithSubordinates);
 
+  // Sertakan profil leader sendiri dalam daftar agar data IDP dirinya juga tampil
+  const scopedEmployeesFromSO =
+    leaderInMaster &&
+    !directSubordinatesFromSO.some((e) => e.profileId === leaderInMaster.profileId)
+      ? [leaderInMaster, ...directSubordinatesFromSO]
+      : directSubordinatesFromSO;
+
   const subordinateIds = new Set(
-    directSubordinatesFromSO.flatMap((e) => [e.profileId, e.employeeId].filter(Boolean))
+    scopedEmployeesFromSO.flatMap((e) => [e.profileId, e.employeeId].filter(Boolean))
   );
   const subordinateNames = new Set(
-    directSubordinatesFromSO.map((e) => e.name.toLowerCase().trim())
+    scopedEmployeesFromSO.map((e) => e.name.toLowerCase().trim())
   );
 
   const effectiveTrainingRequests = isLeaderMode
-    ? isLeaderWithSubordinates
+    ? isLeaderWithSubordinates || leaderInMaster
       ? allTrainingRequests.filter(
           (req) =>
             subordinateIds.has(req.employeePersonnelNumber) ||
@@ -155,7 +162,7 @@ export default async function LearningIdpPage({
     : allTrainingRequests;
 
   const effectiveSuccession = isLeaderMode
-    ? isLeaderWithSubordinates
+    ? isLeaderWithSubordinates || leaderInMaster
       ? successionDirectory.filter((succ) =>
           subordinateNames.has(succ.name.toLowerCase().trim())
         )
@@ -202,8 +209,8 @@ export default async function LearningIdpPage({
   const eligibleMap = new Map<string, EligibleBase>();
 
   const candidateEmployees = isLeaderMode
-    ? isLeaderWithSubordinates
-      ? directSubordinatesFromSO
+    ? isLeaderWithSubordinates || leaderInMaster
+      ? scopedEmployeesFromSO
       : []
     : allEmployeesMaster;
 

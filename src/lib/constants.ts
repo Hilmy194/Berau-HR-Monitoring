@@ -102,12 +102,14 @@ export const STATUS_LABELS: Record<string, string> = {
 export const NAV_ITEMS = {
   employee: [
     { label: "Dashboard", href: "/dashboard", icon: "LayoutDashboard" },
-    { label: "Pengajuan Training", href: "/trainings", icon: "GraduationCap" },
-    { label: "Notifications", href: "/notifications", icon: "BellRing" },
-    { label: "Probation Tasks", href: "/tasks", icon: "ListChecks" },
-    { label: "Presentation", href: "/presentation", icon: "Presentation" },
-    { label: "Coaching", href: "/coaching", icon: "UserCog" },
     { label: "My Profile", href: "/profile/edit", icon: "UserCircle" },
+    { label: "Current Gap", href: "/current-gap", icon: "GitCompareArrows" },
+    { label: "Career Path", href: "/career-path", icon: "Milestone" },
+    { label: "Pengajuan Training", href: "/trainings", icon: "GraduationCap" },
+    { label: "Probation Tasks", href: "/tasks", icon: "ListChecks" },
+    { label: "Coaching", href: "/coaching", icon: "UserCog" },
+    { label: "Presentation", href: "/presentation", icon: "Presentation" },
+    { label: "Notifications", href: "/notifications", icon: "BellRing" },
   ],
   admin: [
     { label: "Onboarding", href: "/recruitment", icon: "BriefcaseBusiness" },

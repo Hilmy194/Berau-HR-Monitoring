@@ -57,8 +57,9 @@ export default async function EmployeeGatewayPage() {
   const hasExplicitAllowed =
     Array.isArray(session.user.allowedRoutes) && session.user.allowedRoutes.length > 0;
 
+  const isManagerDefault = session.user.role === ROLE.MANAGER;
   const assignedWorkspaces =
-    isHrAdmin || hasExplicitAllowed
+    isHrAdmin || hasExplicitAllowed || isManagerDefault
       ? MENU_CATALOGUE.filter((ws) =>
           isWorkspacePermitted(ws.id, session.user.role, session.user.allowedRoutes)
         )
@@ -66,7 +67,7 @@ export default async function EmployeeGatewayPage() {
 
   // Karyawan biasa (tidak ter-assign menu tambahan) langsung masuk ke My Employee Workspace
   if (assignedWorkspaces.length === 0) {
-    redirect("/trainings");
+    redirect("/dashboard");
   }
 
   const allEmployeesMaster = await listBigQueryEmployeeDirectoryOptions().catch(() => []);
@@ -121,15 +122,17 @@ export default async function EmployeeGatewayPage() {
       <div className="relative mx-auto flex flex-1 w-full max-w-7xl flex-col justify-between px-5 py-6 sm:px-8 lg:px-10">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shrink-0 mb-6">
           <div>
-            <div className="mb-2">
-              <Link
-                href="/choose-role"
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400 hover:text-primary transition-colors"
-              >
-                <ArrowLeft className="h-3.5 w-3.5" />
-                Kembali ke Pilih Role
-              </Link>
-            </div>
+            {isHrAdmin && (
+              <div className="mb-2">
+                <Link
+                  href="/choose-role"
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400 hover:text-primary transition-colors"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  Kembali ke Pilih Role
+                </Link>
+              </div>
+            )}
             <div className="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-primary mb-1.5">
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
               Portal Karyawan &amp; Menu Terdaftar
@@ -148,7 +151,7 @@ export default async function EmployeeGatewayPage() {
         <div className="flex-1 space-y-6 my-auto">
           {/* SECTION 1: PERSONAL PORTAL (DIPISAH DI ATAS DENGAN TONE EMERALD HARMONI) */}
           <Link
-            href="/trainings"
+            href="/dashboard"
             className="group relative flex flex-col sm:flex-row sm:items-center justify-between gap-5 overflow-hidden rounded-2xl border border-emerald-400/30 bg-gradient-to-r from-emerald-950/85 via-slate-900/95 to-emerald-900/45 p-5 sm:p-6 shadow-lg shadow-emerald-950/30 outline-none transition-all duration-200 hover:border-primary hover:bg-primary hover:from-primary hover:via-primary hover:to-primary hover:shadow-[0_12px_36px_rgba(109,209,59,0.22)] focus-visible:border-primary focus-visible:bg-primary"
           >
             <div className="flex items-start sm:items-center gap-4">

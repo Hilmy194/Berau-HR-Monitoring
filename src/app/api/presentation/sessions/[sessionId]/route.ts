@@ -68,9 +68,26 @@ export async function PATCH(
       return NextResponse.json({ error: "Minimal 1 panelist harus dipilih." }, { status: 400 });
     }
 
-    const updated = await updatePresentationSession(sessionId, body);
+    const fwdHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
+    const fwdProto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() || "https";
+    const host = request.headers.get("host")?.trim();
+    const reqUrl = new URL(request.url);
+    const baseUrl =
+      fwdHost && !fwdHost.startsWith("localhost") && !fwdHost.startsWith("127.0.0.1")
+        ? `${fwdProto}://${fwdHost}`
+        : host && !host.startsWith("localhost") && !host.startsWith("127.0.0.1")
+          ? `${reqUrl.protocol.replace(":", "") || "https"}://${host}`
+          : process.env.HARMONI_URL && !process.env.HARMONI_URL.includes("localhost") && !process.env.HARMONI_URL.includes("127.0.0.1")
+            ? process.env.HARMONI_URL.replace(/\/$/, "")
+            : `${reqUrl.protocol}//${reqUrl.host}`;
+
+    const updated = await updatePresentationSession(sessionId, { ...body, baseUrl });
     const sessions = await listPresentationSessions();
-    return NextResponse.json({ session: updated, sessions });
+    return NextResponse.json({
+      session: updated,
+      emailResults: updated.emailResults,
+      sessions,
+    });
   } catch (err) {
     console.error("[PRESENTATION_SESSION_PATCH]", err);
     return NextResponse.json(

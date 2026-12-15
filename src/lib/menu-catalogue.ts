@@ -142,6 +142,27 @@ export function getAllSubMenuItems(): SubMenuItem[] {
   return MENU_CATALOGUE.flatMap((w) => w.submenus);
 }
 
+export const DEFAULT_MANAGER_ALLOWED_ROUTES: string[] = [
+  // OD (semua kecuali organization-structure, employee-movement & goal-setting)
+  "/organization-development",
+  "/organization-development/skills",
+  "/organization-development/job-descriptions",
+  "/organization-development/certifications",
+  // Talent (talent overview, talent dict, current gap, career path, DP, promotion, my agility)
+  "/talent",
+  "/admin/employee-management",
+  "/talent/gap",
+  "/talent/career-path",
+  "/talent/development-program",
+  "/talent/promotion",
+  "/talent/my-agility",
+  // Learning
+  "/learning",
+  "/learning/idp",
+  "/learning/training-calendar",
+  "/learning/coaching-governance",
+];
+
 /**
  * Returns default permitted routes for a given role when allowedRoutes is null (unrestricted default).
  */
@@ -166,15 +187,7 @@ export function getDefaultRoutesForRole(role?: string | null): string[] {
     return onboarding ? onboarding.submenus.map((s) => s.href) : [];
   }
   if (role === "MANAGER") {
-    return MENU_CATALOGUE.filter((w) => w.id === "od" || w.id === "talent" || w.id === "learning").flatMap((w) =>
-      w.submenus
-        .filter(
-          (s) =>
-            s.href !== "/talent/talent-monitoring" &&
-            s.href !== "/talent/talent-pool"
-        )
-        .map((s) => s.href)
-    );
+    return DEFAULT_MANAGER_ALLOWED_ROUTES;
   }
   return [];
 }
@@ -215,22 +228,40 @@ export function isRoutePermitted(
     if (role === "HR_USER") {
       return pathname.startsWith("/recruitment") || pathname.startsWith("/admin");
     }
-    if (role === "MANAGER") {
-      return (
-        pathname.startsWith("/organization-development") ||
-        pathname.startsWith("/talent") ||
-        pathname.startsWith("/admin/employee-management") ||
-        pathname.startsWith("/learning") ||
-        pathname.startsWith("/trainings") ||
-        pathname.startsWith("/dashboard") ||
-        pathname.startsWith("/choose-role") ||
-        pathname.startsWith("/employee-gateway")
-      );
-    }
-    if (role === "NEW_HIRE" || role === "EMPLOYEE") {
-      return ["/dashboard", "/tasks", "/presentation", "/panelist-scoring", "/coaching", "/notifications", "/profile", "/trainings", "/choose-role", "/learning/idp"].some(
-        (r) => pathname === r || pathname.startsWith(`${r}/`)
-      );
+    if (role === "MANAGER" || role === "NEW_HIRE" || role === "EMPLOYEE") {
+      const cleanPath = pathname.split("?")[0].replace(/\/+$/, "") || "/";
+      const employeePortalPermitted = [
+        "/dashboard",
+        "/tasks",
+        "/presentation",
+        "/panelist-scoring",
+        "/coaching",
+        "/notifications",
+        "/profile",
+        "/trainings",
+        "/career-path",
+        "/current-gap",
+        "/choose-role",
+        "/employee-gateway",
+        "/account",
+      ].some((r) => cleanPath === r || cleanPath.startsWith(`${r}/`));
+      if (employeePortalPermitted) return true;
+
+      if (role === "MANAGER") {
+        // Exact match for workspace overview roots so "/talent" doesn't leak "/talent/succession"
+        if (cleanPath === "/organization-development" || cleanPath === "/talent" || cleanPath === "/learning") {
+          return true;
+        }
+        return DEFAULT_MANAGER_ALLOWED_ROUTES.some(
+          (route) =>
+            route !== "/organization-development" &&
+            route !== "/talent" &&
+            route !== "/learning" &&
+            (cleanPath === route || cleanPath.startsWith(`${route}/`))
+        );
+      }
+
+      return false;
     }
     return true;
   }
@@ -238,15 +269,31 @@ export function isRoutePermitted(
   // Normalize path (strip query params and trailing slash)
   const cleanPath = pathname.split("?")[0].replace(/\/+$/, "") || "/";
 
-  // Global portal & self-service routes accessible to backoffice and dual-role users
+  // Global portal & self-service routes accessible to all authenticated employees/leaders
   if (
     cleanPath === "/admin" ||
     cleanPath === "/workspaces" ||
     cleanPath === "/account" ||
     cleanPath === "/choose-role" ||
     cleanPath === "/employee-gateway" ||
+    cleanPath === "/dashboard" ||
+    cleanPath.startsWith("/dashboard/") ||
     cleanPath === "/trainings" ||
     cleanPath.startsWith("/trainings/") ||
+    cleanPath === "/career-path" ||
+    cleanPath.startsWith("/career-path/") ||
+    cleanPath === "/current-gap" ||
+    cleanPath.startsWith("/current-gap/") ||
+    cleanPath === "/tasks" ||
+    cleanPath.startsWith("/tasks/") ||
+    cleanPath === "/coaching" ||
+    cleanPath.startsWith("/coaching/") ||
+    cleanPath === "/presentation" ||
+    cleanPath.startsWith("/presentation/") ||
+    cleanPath === "/notifications" ||
+    cleanPath.startsWith("/notifications/") ||
+    cleanPath === "/profile" ||
+    cleanPath.startsWith("/profile/") ||
     cleanPath === "/panelist-scoring" ||
     cleanPath.startsWith("/panelist-scoring/")
   ) {
@@ -297,6 +344,7 @@ export function isWorkspacePermitted(
   if (allowedRoutes === null || allowedRoutes === undefined) {
     if (role === "HR_ADMIN") return workspace.id !== "goal-setting";
     if (role === "HR_USER") return workspace.id === "onboarding" || workspace.id === "dashboard";
+    if (role === "MANAGER") return workspace.id === "od" || workspace.id === "talent" || workspace.id === "learning";
     return false;
   }
 

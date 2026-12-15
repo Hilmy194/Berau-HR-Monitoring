@@ -8,6 +8,11 @@ import {
   listEmployeeTrainingRequests,
 } from "@/lib/services/training-catalog.service";
 import { ROLE } from "@/lib/roles";
+import {
+  getLeaderSubordinateScope,
+  isSubordinateEmployee,
+} from "@/lib/services/leader-scope.service";
+import { listEmployeeMaster, resolveEmployeeForSession } from "@/lib/services/hr-modules.service";
 
 const createRequestSchema = z.object({
   catalogItemId: z.string().min(1, "Katalog training harus dipilih"),
@@ -29,16 +34,36 @@ export async function GET(request: Request) {
 
   let nikToQuery: string | undefined = employeePersonnelNumberParam || undefined;
 
-  // Jika login sebagai role NEW_HIRE (karyawan), batasi hanya melihat miliknya sendiri kecuali jika admin/leader
-  if (session.user.role === ROLE.NEW_HIRE) {
-    const profile = await prisma.profile.findUnique({
-      where: { userId: session.user.id },
-    });
-    nikToQuery = profile?.nik || session.user.id;
+  const leaderScope = await getLeaderSubordinateScope(session.user);
+
+  // Jika login sebagai role NEW_HIRE atau EMPLOYEE, batasi hanya melihat miliknya sendiri
+  if (session.user.role === ROLE.NEW_HIRE || session.user.role === ROLE.EMPLOYEE) {
+    const [profile, allEmployees] = await Promise.all([
+      prisma.profile.findUnique({ where: { userId: session.user.id } }),
+      listEmployeeMaster(),
+    ]);
+    const emp = resolveEmployeeForSession(allEmployees, session.user);
+    nikToQuery = emp?.employeeId || profile?.nik || session.user.id;
   }
 
   try {
-    const requests = await listEmployeeTrainingRequests(nikToQuery);
+    let requests = await listEmployeeTrainingRequests(nikToQuery);
+    if (leaderScope.isLeaderScoped && session.user.role === ROLE.MANAGER) {
+      const allEmployees = await listEmployeeMaster();
+      const selfEmp = resolveEmployeeForSession(allEmployees, session.user, {
+        allowFebriwiadiAlias: true,
+      });
+      requests = requests.filter(
+        (r) =>
+          (selfEmp &&
+            (r.employeePersonnelNumber === selfEmp.employeeId ||
+              r.employeeName.toLowerCase().trim() === selfEmp.name.toLowerCase().trim())) ||
+          isSubordinateEmployee(leaderScope, {
+            nik: r.employeePersonnelNumber,
+            name: r.employeeName,
+          })
+      );
+    }
     return NextResponse.json({ requests });
   } catch (err: any) {
     console.error("[TRAINING_REQUESTS_GET]", err);

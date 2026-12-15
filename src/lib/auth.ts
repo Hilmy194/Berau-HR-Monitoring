@@ -1,4 +1,5 @@
 import type { NextAuthOptions } from "next-auth";
+import { randomBytes } from "node:crypto";
 import CredentialsProvider from "next-auth/providers/credentials";
 import GoogleProvider from "next-auth/providers/google";
 import { prisma } from "@/lib/prisma";
@@ -26,7 +27,67 @@ function parseAllowedRoutes(raw: unknown): string[] | null {
   return null;
 }
 
-function resolveEffectiveRole(email: string, name: string, baseRole: string): string {
+const SUPERVISOR_CACHE_TTL_MS = 10 * 60 * 1000;
+const supervisorDakarCache = new Map<string, { value: boolean; expiresAt: number }>();
+
+async function isSupervisorInDakar(email: string): Promise<boolean> {
+  const normalizedEmail = email.toLowerCase().trim();
+  if (!normalizedEmail) return false;
+
+  const cached = supervisorDakarCache.get(normalizedEmail);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.value;
+  }
+
+  try {
+    const empRows = await prisma.$queryRaw<
+      Array<{ personnel_number: string; employee_name: string | null }>
+    >`
+      SELECT btrim(personnel_number) AS personnel_number, employee_name
+      FROM bq_raw.p_emps
+      WHERE LOWER(btrim(office_email)) = ${normalizedEmail}
+      ORDER BY data_period DESC NULLS LAST
+      LIMIT 1
+    `;
+    const emp = empRows[0];
+    if (!emp) {
+      supervisorDakarCache.set(normalizedEmail, {
+        value: false,
+        expiresAt: Date.now() + SUPERVISOR_CACHE_TTL_MS,
+      });
+      return false;
+    }
+
+    const empNik = emp.personnel_number.trim();
+    const empNameLower = (emp.employee_name ?? "").trim().toLowerCase();
+
+    const subRows = await prisma.$queryRaw<Array<{ has_sub: number }>>`
+      SELECT 1 AS has_sub
+      FROM bq_raw.p_emps
+      WHERE (
+        (${empNik} <> '' AND ${empNik} <> '0' AND btrim(supervisor_nik) = ${empNik})
+        OR (${empNameLower} <> '' AND LOWER(btrim(supervisor_name)) = ${empNameLower})
+      )
+      AND btrim(personnel_number) <> ${empNik}
+      LIMIT 1
+    `;
+    const result = subRows.length > 0;
+    supervisorDakarCache.set(normalizedEmail, {
+      value: result,
+      expiresAt: Date.now() + SUPERVISOR_CACHE_TTL_MS,
+    });
+    return result;
+  } catch {
+    return false;
+  }
+}
+
+async function resolveEffectiveRole(
+  email: string,
+  name: string,
+  baseRole: string,
+  allowedRoutes: string[] | null
+): Promise<string> {
   const normalizedEmail = email.toLowerCase();
   const normalizedName = name.toLowerCase();
   // Kenali otomatis posisi supervisor / GM atasan dalam SO
@@ -37,6 +98,10 @@ function resolveEffectiveRole(email: string, name: string, baseRole: string): st
     normalizedName.includes("arya dhamar")
   ) {
     return "MANAGER";
+  }
+  if (baseRole === "EMPLOYEE" && allowedRoutes === null) {
+    const isSup = await isSupervisorInDakar(normalizedEmail);
+    if (isSup) return "MANAGER";
   }
   return baseRole;
 }
@@ -53,17 +118,85 @@ async function findRegisteredUserByEmail(email: string) {
   const user = users[0];
   if (!user) return null;
 
+  const allowedRoutes = parseAllowedRoutes(user.allowedRoutes);
+  const role = await resolveEffectiveRole(user.email, user.name, user.role, allowedRoutes);
+
   return {
     id: user.id,
     name: user.name,
     email: user.email,
-    role: resolveEffectiveRole(user.email, user.name, user.role),
-    allowedRoutes: parseAllowedRoutes(user.allowedRoutes),
+    role,
+    allowedRoutes,
   };
 }
 
+/**
+ * Auto-provision akun untuk seluruh karyawan yang email-nya lolos isAllowedLoginEmail
+ * saat login Google SSO, tanpa harus didaftarkan manual oleh HR di Manajemen Pengguna.
+ * Hak akses default sengaja minimal: role EMPLOYEE dan allowedRoutes = null,
+ * sehingga default langsung masuk ke Employee Workspace (hanya lihat data pribadinya)
+ * tanpa ada menu HR yang terbuka kecuali di-assign oleh Admin di Manajemen Pengguna.
+ */
+async function provisionCorporateEmployeeUser(email: string, fallbackName?: string | null) {
+  const normalizedEmail = email.toLowerCase().trim();
+
+  const bqMatch = await prisma
+    .$queryRaw<Array<{ personnel_number: string; employee_name: string | null }>>`
+      SELECT btrim(personnel_number) AS personnel_number, employee_name
+      FROM bq_raw.p_emps
+      WHERE LOWER(btrim(office_email)) = ${normalizedEmail}
+      ORDER BY data_period DESC NULLS LAST
+      LIMIT 1
+    `
+    .catch(() => []);
+
+  const matchedEmp = bqMatch[0];
+  if (!matchedEmp) {
+    return null;
+  }
+  const displayName =
+    matchedEmp.employee_name?.trim() ||
+    fallbackName?.trim() ||
+    normalizedEmail.split("@")[0];
+
+  try {
+    const created = await prisma.user.create({
+      data: {
+        name: displayName,
+        email: normalizedEmail,
+        // Password acak: akun ini hanya bisa masuk lewat Google SSO.
+        password: randomBytes(24).toString("hex"),
+        role: "EMPLOYEE",
+      },
+      select: { id: true },
+    });
+    await prisma.profile
+      .create({
+        data: {
+          userId: created.id,
+          nik: matchedEmp?.personnel_number || null,
+          probationStatus: "ACTIVE",
+        },
+      })
+      .catch(() => null);
+    console.info(`[AUTH] Auto-provisioned corporate employee account: ${normalizedEmail}`);
+  } catch (err) {
+    // Kemungkinan race (user sudah dibuat request lain); lanjut ambil ulang.
+    console.warn("[AUTH] Corporate employee auto-provision skipped:", err);
+  }
+
+  return findRegisteredUserByEmail(normalizedEmail);
+}
+
 export const authOptions: NextAuthOptions = {
-  session: { strategy: "jwt" },
+  session: {
+    strategy: "jwt",
+    maxAge: 8 * 60 * 60, // 8 jam (1 hari kerja)
+    updateAge: 5 * 60, // refresh token tiap 5 menit saat aktif
+  },
+  jwt: {
+    maxAge: 8 * 60 * 60,
+  },
   pages: {
     signIn: "/login",
     signOut: "/signout",
@@ -78,24 +211,25 @@ export const authOptions: NextAuthOptions = {
         password: { label: "Password", type: "password" },
       },
       async authorize(credentials) {
-        if (process.env.ENABLE_MANUAL_LOGIN !== "true") {
+        if (process.env.NODE_ENV === "production" && process.env.ENABLE_MANUAL_LOGIN !== "true") {
           throw new Error("ManualLoginDisabled");
         }
         const email = credentials?.email?.toLowerCase().trim();
         const password = credentials?.password;
         if (!email || !password) return null;
 
-        if (!isAllowedLoginEmail(email)) {
-          throw new Error("DomainNotAllowed");
-        }
-
-        const registeredUser = await findRegisteredUserByEmail(email);
-        if (!registeredUser) {
-          throw new Error("AccountNotRegistered");
-        }
-
         if (password !== "password") {
           throw new Error("InvalidCredentials");
+        }
+
+        let registeredUser = await findRegisteredUserByEmail(email);
+        if (!registeredUser) {
+          registeredUser = await provisionCorporateEmployeeUser(email, null);
+        }
+        if (!registeredUser) {
+          throw new Error(
+            isAllowedLoginEmail(email) ? "AccountNotRegistered" : "DomainNotAllowed"
+          );
         }
 
         return {
@@ -119,6 +253,10 @@ export const authOptions: NextAuthOptions = {
   ],
   callbacks: {
     async signIn({ account, profile, user }) {
+      if (account?.provider === "credentials") {
+        return Boolean(user?.id);
+      }
+
       const rawEmail = user?.email ?? (profile as { email?: string } | undefined)?.email;
       const email = rawEmail?.toLowerCase().trim();
 
@@ -133,15 +271,20 @@ export const authOptions: NextAuthOptions = {
         }
       }
 
-      if (!isAllowedLoginEmail(email)) {
-        return "/login?error=DomainNotAllowed";
-      }
-
-      // Mode Ketat (Whitelist): hanya izinkan email yang sudah terdaftar di Manajemen Pengguna ("User")
+      // Open SSO untuk seluruh email yang terdaftar di Manajemen Pengguna ("User")
+      // atau tercantum di data karyawan Dakar (bq_raw.p_emps) tanpa perlu didaftarkan manual.
       try {
-        const registeredUser = await findRegisteredUserByEmail(email);
+        let registeredUser = await findRegisteredUserByEmail(email);
         if (!registeredUser) {
-          return "/login?error=AccountNotRegistered";
+          registeredUser = await provisionCorporateEmployeeUser(
+            email,
+            user?.name ?? (profile as { name?: string } | undefined)?.name
+          );
+        }
+        if (!registeredUser) {
+          return isAllowedLoginEmail(email)
+            ? "/login?error=AccountNotRegistered"
+            : "/login?error=DomainNotAllowed";
         }
       } catch (err) {
         console.error("[NextAuth signIn] Gagal memeriksa user di database:", err);
@@ -151,8 +294,20 @@ export const authOptions: NextAuthOptions = {
       return true;
     },
     async jwt({ token, user }) {
-      const email = (user?.email ?? (token.email as string | undefined))?.toLowerCase().trim();
-      if (email) {
+      if (user) {
+        token.id = user.id;
+        token.role = (user as { role?: string }).role ?? token.role;
+        token.email = user.email ?? token.email;
+        token.name = user.name ?? token.name;
+        token.allowedRoutes =
+          (user as { allowedRoutes?: string[] | null }).allowedRoutes ?? token.allowedRoutes ?? null;
+        token.roleSyncedAt = Date.now();
+        return token;
+      }
+
+      const lastSynced = typeof token.roleSyncedAt === "number" ? token.roleSyncedAt : 0;
+      const email = (token.email as string | undefined)?.toLowerCase().trim();
+      if (email && Date.now() - lastSynced > 5 * 60 * 1000) {
         try {
           const registeredUser = await findRegisteredUserByEmail(email);
           if (registeredUser) {
@@ -161,6 +316,7 @@ export const authOptions: NextAuthOptions = {
             token.email = registeredUser.email;
             token.name = registeredUser.name;
             token.allowedRoutes = registeredUser.allowedRoutes;
+            token.roleSyncedAt = Date.now();
           }
         } catch (err) {
           console.error("[NextAuth jwt] Gagal menyegarkan role user dari database:", err);

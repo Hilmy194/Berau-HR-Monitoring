@@ -58,6 +58,114 @@ const PRESENTATION_TYPE_OPTIONS = [
   "Lainnya",
 ] as const;
 
+type TimeZoneCode = "WIB" | "WITA" | "WIT";
+
+function parseTimeRangeValue(raw: string): {
+  start: string;
+  end: string;
+  tz: TimeZoneCode;
+} {
+  const upper = (raw || "").toUpperCase();
+  const tz: TimeZoneCode = /\bWIT\b/.test(upper) && !/\bWITA\b/.test(upper)
+    ? "WIT"
+    : /\bWITA\b/.test(upper)
+      ? "WITA"
+      : "WIB";
+  const matches = (raw || "").match(/(\d{1,2})[:.](\d{2})/g) || [];
+  const norm = (hm?: string) => {
+    if (!hm) return "";
+    const [h, m] = hm.split(/[:.]/).map((n) => parseInt(n, 10));
+    if (!Number.isFinite(h) || !Number.isFinite(m)) return "";
+    return `${String(Math.max(0, Math.min(23, h))).padStart(2, "0")}:${String(Math.max(0, Math.min(59, m))).padStart(2, "0")}`;
+  };
+  return {
+    start: norm(matches[0]),
+    end: norm(matches[1]),
+    tz,
+  };
+}
+
+function shiftHmLabel(hm: string, deltaHours: number): string {
+  const [h, m] = hm.split(":").map((n) => parseInt(n, 10));
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return "";
+  const totalMin = ((h + deltaHours + 24) % 24) * 60 + m;
+  return `${String(Math.floor(totalMin / 60)).padStart(2, "0")}:${String(totalMin % 60).padStart(2, "0")}`;
+}
+
+function PresentationTimeField({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (next: string) => void;
+}) {
+  const parsed = parseTimeRangeValue(value);
+
+  const emit = (nextStart: string, nextEnd: string, nextTz: TimeZoneCode) => {
+    if (!nextStart && !nextEnd) {
+      onChange("");
+      return;
+    }
+    if (nextStart && nextEnd) {
+      onChange(`${nextStart} - ${nextEnd} ${nextTz}`);
+      return;
+    }
+    onChange(`${nextStart || nextEnd} ${nextTz}`);
+  };
+
+  const previewText = (() => {
+    if (!parsed.start) return null;
+    if (parsed.tz === "WIB") {
+      const s = shiftHmLabel(parsed.start, 1);
+      const e = parsed.end ? ` - ${shiftHmLabel(parsed.end, 1)}` : "";
+      return `Untuk penerima WITA: ${s}${e} WITA`;
+    }
+    if (parsed.tz === "WITA") {
+      const s = shiftHmLabel(parsed.start, -1);
+      const e = parsed.end ? ` - ${shiftHmLabel(parsed.end, -1)}` : "";
+      return `Untuk penerima WIB: ${s}${e} WIB`;
+    }
+    const sWib = shiftHmLabel(parsed.start, -2);
+    const sWita = shiftHmLabel(parsed.start, -1);
+    return `Konversi: ${sWib} WIB / ${sWita} WITA`;
+  })();
+
+  return (
+    <div className="mt-1 space-y-1">
+      <div className="flex items-center gap-1.5">
+        <Input
+          type="time"
+          value={parsed.start}
+          onChange={(e) => emit(e.target.value, parsed.end, parsed.tz)}
+          className="h-9 bg-white text-xs"
+          aria-label="Jam mulai presentasi"
+        />
+        <span className="text-xs text-slate-400">–</span>
+        <Input
+          type="time"
+          value={parsed.end}
+          onChange={(e) => emit(parsed.start, e.target.value, parsed.tz)}
+          className="h-9 bg-white text-xs"
+          aria-label="Jam selesai presentasi"
+        />
+        <select
+          value={parsed.tz}
+          onChange={(e) => emit(parsed.start, parsed.end, e.target.value as TimeZoneCode)}
+          className="h-9 rounded-md border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-700"
+          aria-label="Zona waktu presentasi"
+        >
+          <option value="WIB">WIB</option>
+          <option value="WITA">WITA</option>
+          <option value="WIT">WIT</option>
+        </select>
+      </div>
+      {previewText && (
+        <p className="text-[11px] font-medium text-emerald-700">{previewText}</p>
+      )}
+    </div>
+  );
+}
+
 function conclusionBadgeClass(conclusion: string) {
   const c = conclusion.toLowerCase();
   if (c.includes("tidak lolos") || c.includes("not passed")) {
@@ -500,7 +608,17 @@ export function PresentationHubView({
       }
       setSessions(json.sessions);
       setEditingSession(null);
-      toast.success("Data sesi presentasi berhasil diperbarui.");
+      const emailResults = Array.isArray(json.emailResults)
+        ? (json.emailResults as Array<{ sent: boolean }>)
+        : [];
+      if (emailResults.length > 0) {
+        const sentCount = emailResults.filter((r) => r.sent).length;
+        toast.success(
+          `Data sesi diperbarui. Notifikasi email terkirim ke ${sentCount}/${emailResults.length} panelist baru.`
+        );
+      } else {
+        toast.success("Data sesi presentasi berhasil diperbarui.");
+      }
       router.refresh();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Gagal memperbarui sesi.");
@@ -1020,11 +1138,9 @@ export function PresentationHubView({
                     <label className="text-xs font-semibold text-slate-700">
                       Jam Presentasi
                     </label>
-                    <Input
+                    <PresentationTimeField
                       value={assignTime}
-                      onChange={(e) => setAssignTime(e.target.value)}
-                      placeholder="Contoh: 09:00 - 10:00 WITA"
-                      className="mt-1 h-9 bg-white text-xs"
+                      onChange={setAssignTime}
                     />
                   </div>
                   <div>
@@ -1664,15 +1780,13 @@ export function PresentationHubView({
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div>
                     <label className="text-xs font-semibold text-slate-700">Jam Presentasi</label>
-                    <Input
+                    <PresentationTimeField
                       value={editingSession.presentationTime}
-                      onChange={(e) =>
+                      onChange={(next) =>
                         setEditingSession((prev) =>
-                          prev ? { ...prev, presentationTime: e.target.value } : prev
+                          prev ? { ...prev, presentationTime: next } : prev
                         )
                       }
-                      placeholder="Contoh: 09:00 - 10:00 WITA"
-                      className="mt-1 h-9 text-xs"
                     />
                   </div>
                   <div>

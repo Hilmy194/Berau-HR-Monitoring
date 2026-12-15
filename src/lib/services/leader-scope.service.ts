@@ -90,6 +90,14 @@ export async function getLeaderSubordinateScope(user: {
   const subordinateNiks = new Set<string>();
   const subordinateNames = new Set<string>();
 
+  // Include the leader themselves so they can also view their own talent/learning data
+  if (leaderNik && leaderNik !== "-" && leaderNik !== "VACANT") {
+    subordinateNiks.add(leaderNik.trim());
+  }
+  if (targetNameLower) {
+    subordinateNames.add(targetNameLower);
+  }
+
   if (subtreeRoot) {
     collectDescendants(subtreeRoot, subordinateNiks, subordinateNames);
   }

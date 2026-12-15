@@ -1,4 +1,6 @@
+import { redirect } from "next/navigation";
 import { getCurrentProfile } from "@/lib/session";
+import { ROLE } from "@/lib/roles";
 import { getTaskPicContact, getTasksForProfile } from "@/lib/services/task.service";
 import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -11,7 +13,10 @@ import { TaskChecklistItem } from "@/components/app/task-checklist-item";
 export const metadata = { title: "Probation Tasks - Harmoni" };
 
 export default async function TasksPage() {
-  const { profile } = await getCurrentProfile();
+  const { session, profile } = await getCurrentProfile();
+  if (session.user.role !== ROLE.NEW_HIRE) {
+    redirect("/dashboard");
+  }
   const tasks = await getTasksForProfile(profile.id);
   const progress = computeTaskProgress(tasks);
 

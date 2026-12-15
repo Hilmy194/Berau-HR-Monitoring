@@ -33,7 +33,7 @@ function getLoginErrorMessage(errorCode: string | null | undefined): string | nu
 
   switch (errorCode) {
     case "AccountNotRegistered":
-      return "Email Anda belum terdaftar di Manajemen Pengguna. Silakan hubungi Admin HR untuk didaftarkan.";
+      return "Akun tidak terdaftar. Email Anda tidak ditemukan di data karyawan maupun Manajemen Pengguna.";
     case "DomainNotAllowed":
       return "Akun tidak terdaftar";
     case "AccessDenied":
@@ -42,6 +42,8 @@ function getLoginErrorMessage(errorCode: string | null | undefined): string | nu
       return "Gagal terhubung ke database lokal saat memverifikasi akun. Pastikan PostgreSQL lokal aktif.";
     case "ManualLoginDisabled":
       return "Login manual dinonaktifkan. Gunakan Google SSO.";
+    case "SessionExpired":
+      return "Sesi Anda berakhir karena tidak ada aktivitas (timeout 30 menit). Silakan login kembali.";
     case "InvalidCredentials":
       return "Email atau password salah.";
     case "OAuthSignin":
@@ -111,7 +113,7 @@ export function LoginForm({ manualLoginEnabled = false }: { manualLoginEnabled?:
         callbackUrl: targetUrl,
       });
 
-      if (!res || res.error) {
+      if (!res || res.error || !res.ok) {
         const msg = getLoginErrorMessage(res?.error) || "Gagal masuk. Periksa email dan password Anda.";
         setManualError(msg);
         toast.error(msg);
@@ -119,7 +121,12 @@ export function LoginForm({ manualLoginEnabled = false }: { manualLoginEnabled?:
         return;
       }
 
-      window.location.assign(res.url || targetUrl);
+      try {
+        localStorage.setItem("harmoni_last_activity", String(Date.now()));
+      } catch {
+        // ignore
+      }
+      window.location.assign(targetUrl);
     } catch {
       setManualError("Terjadi kendala saat login manual.");
       toast.error("Terjadi kendala saat login manual.");

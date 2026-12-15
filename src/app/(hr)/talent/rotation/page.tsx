@@ -8,7 +8,9 @@ import { TalentAiPanel } from "@/components/admin/talent-ai-panel";
 import { OdPositionFilterBar } from "@/components/admin/od-position-filter-bar";
 import { getOdTalentFilterOptions, getTalentPositionAiProfile, listOdMobilityRecommendations, type OdTalentMatchRow } from "@/lib/services/od-talent-matching.service";
 import { isTalentRetentionName } from "@/lib/data/talent-retention-list";
+import { redirect } from "next/navigation";
 import { getSession } from "@/lib/session";
+import { isRoutePermitted } from "@/lib/menu-catalogue";
 import { isSuperAdmin } from "@/lib/roles";
 import {
   getLeaderSubordinateScope,
@@ -19,6 +21,9 @@ export const metadata = { title: "Career Mobility - Harmoni" };
 
 export default async function RotationPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, session] = await Promise.all([searchParams, getSession()]);
+  if (session?.user && !isRoutePermitted("/talent/rotation", session.user.role, session.user.allowedRoutes)) {
+    redirect("/talent");
+  }
   const isSuper = isSuperAdmin(session?.user?.role);
   const mode = params.mode === "competency" ? "competency" : "ai";
   if (mode === "competency") return <CompetencyMobilityPage params={params} isSuper={isSuper} sessionUser={session?.user} />;

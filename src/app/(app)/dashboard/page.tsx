@@ -1,7 +1,8 @@
 import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { ROLE } from "@/lib/roles";
+import { EmployeeDashboard } from "@/components/app/employee-dashboard";
 import { getEmployeeDashboardData } from "@/lib/services/probation.service";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -29,11 +30,16 @@ import {
   ArrowRightCircle,
 } from "lucide-react";
 
+export const dynamic = "force-dynamic";
 export const metadata = { title: "Dashboard — Harmoni" };
 
 export default async function DashboardPage() {
   const session = await getServerSession(authOptions);
   if (!session?.user) redirect("/login");
+
+  if (session.user.role !== ROLE.NEW_HIRE) {
+    return <EmployeeDashboard user={session.user} />;
+  }
 
   const data = await getEmployeeDashboardData(session.user.id);
   if (!data) redirect("/profile/setup");

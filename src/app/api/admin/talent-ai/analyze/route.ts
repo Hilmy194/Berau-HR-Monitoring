@@ -5,6 +5,10 @@ import { authOptions } from "@/lib/auth";
 import { canAccessWorkspace } from "@/lib/workspace-access";
 import { WORKSPACE } from "@/lib/workspaces";
 import { runTalentAiAnalysis } from "@/lib/services/talent-ai.service";
+import {
+  getLeaderSubordinateScope,
+  isSubordinateEmployee,
+} from "@/lib/services/leader-scope.service";
 
 const requestSchema = z.object({
   analysisType: z.enum(["SKILL_GAP", "PROMOTION", "MOBILITY", "SUCCESSOR", "CAREER_PATH", "SUCCESSION_IDP"]),
@@ -28,6 +32,20 @@ export async function POST(request: Request) {
 
   if (!canTalent && !canLearningLeader) {
     return NextResponse.json({ error: "Akses editor Talent diperlukan." }, { status: 403 });
+  }
+
+  const leaderScope = await getLeaderSubordinateScope(session.user);
+  if (leaderScope.isLeaderScoped && parsed.data.employeeId) {
+    const isSub = isSubordinateEmployee(leaderScope, {
+      employeeId: parsed.data.employeeId,
+      nik: parsed.data.employeeId,
+    });
+    if (!isSub) {
+      return NextResponse.json(
+        { error: "Anda hanya dapat menganalisis data bawahan Anda sendiri." },
+        { status: 403 }
+      );
+    }
   }
 
   try {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import { Plus, Loader2, UserCheck, ShieldCheck, Briefcase, ChevronDown, Check, Sparkles, RefreshCw, Clock } from "lucide-react";
+import { Plus, Loader2, UserCheck, ShieldCheck, Briefcase, ChevronDown, Check, Sparkles, RefreshCw, Clock, Search, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -66,16 +66,20 @@ function CompactSelect({
   onChange,
   options,
   placeholder = "-- Pilih --",
+  searchPlaceholder = "Cari...",
   className,
 }: {
   value: string;
   onChange: (val: string) => void;
   options: OptionItem[];
   placeholder?: string;
+  searchPlaceholder?: string;
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState("");
   const containerRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
@@ -85,9 +89,36 @@ function CompactSelect({
     }
     if (open) {
       document.addEventListener("mousedown", handleClickOutside);
-      return () => document.removeEventListener("mousedown", handleClickOutside);
+      setSearch("");
+      const timer = setTimeout(() => searchInputRef.current?.focus(), 0);
+      return () => {
+        clearTimeout(timer);
+        document.removeEventListener("mousedown", handleClickOutside);
+      };
     }
   }, [open]);
+
+  const query = search.trim().toLowerCase();
+  const filteredOptions = (() => {
+    if (!query) return options;
+    const result: OptionItem[] = [];
+    let pendingHeader: OptionItem | null = null;
+    for (const opt of options) {
+      if (opt.header) {
+        pendingHeader = opt;
+        continue;
+      }
+      if (!opt.value) continue;
+      if (opt.label.toLowerCase().includes(query)) {
+        if (pendingHeader) {
+          result.push(pendingHeader);
+          pendingHeader = null;
+        }
+        result.push(opt);
+      }
+    }
+    return result;
+  })();
 
   const selected = options.find((o) => !o.header && o.value === value);
 
@@ -106,37 +137,69 @@ function CompactSelect({
       </button>
 
       {open && (
-        <div className="absolute left-0 top-full z-50 mt-1 max-h-48 w-full overflow-y-auto rounded-md border border-slate-300 bg-white py-1 shadow-lg text-xs">
-          {options.map((opt, idx) => {
-            if (opt.header) {
-              return (
-                <div
-                  key={idx}
-                  className="bg-slate-100 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-600 sticky top-0"
-                >
-                  {opt.label}
-                </div>
-              );
-            }
-            const isSelected = opt.value === value;
-            return (
-              <div
-                key={idx}
-                onClick={() => {
-                  onChange(opt.value);
-                  setOpen(false);
-                }}
-                className={cn(
-                  "cursor-pointer px-2.5 py-1.5 hover:bg-slate-100 text-slate-800 truncate flex items-center justify-between",
-                  isSelected ? "bg-indigo-50 text-indigo-900 font-semibold" : ""
-                )}
-                title={opt.label}
+        <div className="absolute left-0 top-full z-50 mt-1 w-full rounded-md border border-slate-300 bg-white shadow-lg text-xs overflow-hidden">
+          <div className="flex items-center gap-1.5 border-b border-slate-200 bg-slate-50/70 px-2 py-1.5">
+            <Search className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+            <input
+              ref={searchInputRef}
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") setOpen(false);
+              }}
+              placeholder={searchPlaceholder}
+              className="w-full bg-transparent text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none"
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch("")}
+                className="text-slate-400 hover:text-slate-600"
+                aria-label="Hapus pencarian"
               >
-                <span className="truncate">{opt.label}</span>
-                {isSelected && <Check className="h-3.5 w-3.5 text-indigo-600 shrink-0 ml-1" />}
+                <X className="h-3 w-3" />
+              </button>
+            )}
+          </div>
+          <div className="max-h-48 overflow-y-auto py-1">
+            {filteredOptions.length === 0 ? (
+              <div className="px-2.5 py-3 text-center text-slate-400">
+                Tidak ada hasil cocok
               </div>
-            );
-          })}
+            ) : (
+              filteredOptions.map((opt, idx) => {
+                if (opt.header) {
+                  return (
+                    <div
+                      key={idx}
+                      className="bg-slate-100 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-600 sticky top-0"
+                    >
+                      {opt.label}
+                    </div>
+                  );
+                }
+                const isSelected = opt.value === value;
+                return (
+                  <div
+                    key={idx}
+                    onClick={() => {
+                      onChange(opt.value);
+                      setOpen(false);
+                    }}
+                    className={cn(
+                      "cursor-pointer px-2.5 py-1.5 hover:bg-slate-100 text-slate-800 truncate flex items-center justify-between",
+                      isSelected ? "bg-indigo-50 text-indigo-900 font-semibold" : ""
+                    )}
+                    title={opt.label}
+                  >
+                    <span className="truncate">{opt.label}</span>
+                    {isSelected && <Check className="h-3.5 w-3.5 text-indigo-600 shrink-0 ml-1" />}
+                  </div>
+                );
+              })
+            )}
+          </div>
         </div>
       )}
     </div>

@@ -380,6 +380,61 @@ export async function getPresentationSessionDetail(
   };
 }
 
+function detectTimeZoneOffset(rawTime?: string | null): {
+  label: "WIB" | "WITA" | "WIT";
+  offsetHours: number;
+  offsetStr: string;
+} {
+  const upper = (rawTime || "").toUpperCase();
+  if (/\bWIB\b/.test(upper)) {
+    return { label: "WIB", offsetHours: 7, offsetStr: "+07:00" };
+  }
+  if (/\bWIT\b/.test(upper) && !/\bWITA\b/.test(upper)) {
+    return { label: "WIT", offsetHours: 9, offsetStr: "+09:00" };
+  }
+  return { label: "WITA", offsetHours: 8, offsetStr: "+08:00" };
+}
+
+function formatPresentationTimeDisplay(rawTime?: string | null): string {
+  const trimmed = (rawTime || "").trim();
+  if (!trimmed) return "";
+
+  const matches = trimmed.match(/(\d{1,2})[:.](\d{2})/g);
+  if (!matches || matches.length === 0) return trimmed;
+
+  const tz = detectTimeZoneOffset(trimmed);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const shiftHm = (hm: string, deltaHours: number) => {
+    const [hRaw, mRaw] = hm.split(/[:.]/).map((n) => parseInt(n, 10));
+    const totalMin = ((hRaw + deltaHours + 24) % 24) * 60 + (Number.isFinite(mRaw) ? mRaw : 0);
+    return `${pad(Math.floor(totalMin / 60))}:${pad(totalMin % 60)}`;
+  };
+
+  const baseRange = matches.length >= 2
+    ? `${shiftHm(matches[0], 0)} - ${shiftHm(matches[1], 0)} ${tz.label}`
+    : `${shiftHm(matches[0], 0)} ${tz.label}`;
+
+  if (tz.label === "WIB") {
+    const witaRange = matches.length >= 2
+      ? `${shiftHm(matches[0], 1)} - ${shiftHm(matches[1], 1)} WITA`
+      : `${shiftHm(matches[0], 1)} WITA`;
+    return `${baseRange} (${witaRange})`;
+  }
+  if (tz.label === "WITA") {
+    const wibRange = matches.length >= 2
+      ? `${shiftHm(matches[0], -1)} - ${shiftHm(matches[1], -1)} WIB`
+      : `${shiftHm(matches[0], -1)} WIB`;
+    return `${baseRange} (${wibRange})`;
+  }
+  const wibRange = matches.length >= 2
+    ? `${shiftHm(matches[0], -2)} - ${shiftHm(matches[1], -2)} WIB`
+    : `${shiftHm(matches[0], -2)} WIB`;
+  const witaRange = matches.length >= 2
+    ? `${shiftHm(matches[0], -1)} - ${shiftHm(matches[1], -1)} WITA`
+    : `${shiftHm(matches[0], -1)} WITA`;
+  return `${baseRange} (${wibRange} / ${witaRange})`;
+}
+
 function buildPresentationCalendarInvite(input: {
   sessionId: string;
   participantName: string;
@@ -407,13 +462,14 @@ function buildPresentationCalendarInvite(input: {
     ? parseHm(timeMatches[1])
     : { h: (startHm.h + 1) % 24, m: startHm.m };
 
-  // Treat schedule as WITA (UTC+8) and convert to UTC format YYYYMMDDTHHMMSSZ
+  // Respect WIB (+07:00), WITA (+08:00), or WIT (+09:00) and convert to UTC (Z)
+  const tz = detectTimeZoneOffset(input.presentationTime);
   const pad = (n: number) => String(n).padStart(2, "0");
   const startUtc = new Date(
-    `${datePart}T${pad(startHm.h)}:${pad(startHm.m)}:00+08:00`
+    `${datePart}T${pad(startHm.h)}:${pad(startHm.m)}:00${tz.offsetStr}`
   );
   let endUtc = new Date(
-    `${datePart}T${pad(endHm.h)}:${pad(endHm.m)}:00+08:00`
+    `${datePart}T${pad(endHm.h)}:${pad(endHm.m)}:00${tz.offsetStr}`
   );
   if (isNaN(endUtc.getTime()) || endUtc <= startUtc) {
     endUtc = new Date(startUtc.getTime() + 60 * 60 * 1000);
@@ -483,56 +539,36 @@ function buildPresentationCalendarInvite(input: {
   };
 }
 
-export async function createPresentationSessionAndNotify(input: {
-  participantName: string;
-  participantNik?: string;
-  participantEmail?: string;
-  participantDept: string;
-  presentationType: string;
-  title?: string;
-  presentationDate: string;
-  presentationTime?: string;
-  location?: string;
-  panelists: AssignedPanelistInput[];
-  createdById?: string;
-  createdByName?: string;
+async function sendPanelistAssignmentEmails(params: {
+  session: {
+    id: string;
+    participantName: string;
+    participantDept: string;
+    presentationType: string;
+    title: string | null;
+    presentationDate: Date;
+    presentationTime: string | null;
+    location: string | null;
+  };
+  assignments: Array<{
+    id: string;
+    panelistName: string;
+    panelistEmail: string | null;
+  }>;
+  allAttendeeEmails: string[];
   baseUrl?: string;
 }) {
-  const session = await prisma.presentationSession.create({
-    data: {
-      participantName: input.participantName.trim(),
-      participantNik: input.participantNik?.trim() || null,
-      participantDept: input.participantDept.trim() || "-",
-      presentationType: input.presentationType.trim() || "Coaching",
-      title: input.title?.trim() || null,
-      presentationDate: new Date(input.presentationDate),
-      presentationTime: input.presentationTime?.trim() || null,
-      location: input.location?.trim() || null,
-      status: "OPEN",
-      createdById: input.createdById ?? null,
-      createdByName: input.createdByName ?? null,
-      assignments: {
-        create: input.panelists.map((p) => ({
-          panelistNik: p.nik?.trim() || null,
-          panelistName: p.name.trim(),
-          panelistEmail: p.email?.trim() || null,
-          status: "PENDING",
-        })),
-      },
-    },
-    include: { assignments: true },
-  });
-
+  const { session, assignments, allAttendeeEmails, baseUrl } = params;
   const appUrl =
-    input.baseUrl ||
+    baseUrl ||
     process.env.HARMONI_URL ||
     process.env.NEXTAUTH_URL ||
     "http://localhost:3000";
   const baseAppUrl = appUrl.replace(/\/$/, "");
-  const formattedDate = input.presentationDate;
+  const formattedDate = session.presentationDate.toISOString().slice(0, 10);
 
-  const emailResults = await Promise.all(
-    session.assignments.map(async (assignment) => {
+  return Promise.all(
+    assignments.map(async (assignment) => {
       if (!assignment.panelistEmail || !assignment.panelistEmail.includes("@")) {
         await prisma.presentationPanelistAssignment.update({
           where: { id: assignment.id },
@@ -555,12 +591,7 @@ export async function createPresentationSessionAndNotify(input: {
         presentationTime: session.presentationTime,
         location: session.location,
         formUrl,
-        attendeeEmails: [
-          ...session.assignments
-            .map((a) => a.panelistEmail || "")
-            .filter(Boolean),
-          ...(input.participantEmail ? [input.participantEmail] : []),
-        ],
+        attendeeEmails: allAttendeeEmails,
       });
 
       const subject = `[Harmoni] Undangan Penilaian Presentasi (${session.presentationType}) — ${session.participantName}`;
@@ -575,7 +606,7 @@ export async function createPresentationSessionAndNotify(input: {
             <tr><td style="padding: 8px 12px; font-weight: bold;">Jenis Presentasi</td><td style="padding: 8px 12px;">${session.presentationType}</td></tr>
             ${session.title ? `<tr><td style="padding: 8px 12px; font-weight: bold;">Topik</td><td style="padding: 8px 12px;">${session.title}</td></tr>` : ""}
             <tr><td style="padding: 8px 12px; font-weight: bold;">Tanggal Presentasi</td><td style="padding: 8px 12px;">${formattedDate}</td></tr>
-            ${session.presentationTime ? `<tr><td style="padding: 8px 12px; font-weight: bold;">Jam Presentasi</td><td style="padding: 8px 12px;">${session.presentationTime}</td></tr>` : ""}
+            ${session.presentationTime ? `<tr><td style="padding: 8px 12px; font-weight: bold;">Jam Presentasi</td><td style="padding: 8px 12px;">${formatPresentationTimeDisplay(session.presentationTime)}</td></tr>` : ""}
             ${session.location ? `<tr><td style="padding: 8px 12px; font-weight: bold;">Lokasi / Link</td><td style="padding: 8px 12px;">${session.location}</td></tr>` : ""}
           </table>
           <p>Silakan buka menu <strong>Presentation</strong> di Harmoni dan isi form penilaian pada tautan berikut:</p>
@@ -630,6 +661,57 @@ export async function createPresentationSessionAndNotify(input: {
       };
     })
   );
+}
+
+export async function createPresentationSessionAndNotify(input: {
+  participantName: string;
+  participantNik?: string;
+  participantEmail?: string;
+  participantDept: string;
+  presentationType: string;
+  title?: string;
+  presentationDate: string;
+  presentationTime?: string;
+  location?: string;
+  panelists: AssignedPanelistInput[];
+  createdById?: string;
+  createdByName?: string;
+  baseUrl?: string;
+}) {
+  const session = await prisma.presentationSession.create({
+    data: {
+      participantName: input.participantName.trim(),
+      participantNik: input.participantNik?.trim() || null,
+      participantDept: input.participantDept.trim() || "-",
+      presentationType: input.presentationType.trim() || "Coaching",
+      title: input.title?.trim() || null,
+      presentationDate: new Date(input.presentationDate),
+      presentationTime: input.presentationTime?.trim() || null,
+      location: input.location?.trim() || null,
+      status: "OPEN",
+      createdById: input.createdById ?? null,
+      createdByName: input.createdByName ?? null,
+      assignments: {
+        create: input.panelists.map((p) => ({
+          panelistNik: p.nik?.trim() || null,
+          panelistName: p.name.trim(),
+          panelistEmail: p.email?.trim() || null,
+          status: "PENDING",
+        })),
+      },
+    },
+    include: { assignments: true },
+  });
+
+  const emailResults = await sendPanelistAssignmentEmails({
+    session,
+    assignments: session.assignments,
+    allAttendeeEmails: [
+      ...session.assignments.map((a) => a.panelistEmail || "").filter(Boolean),
+      ...(input.participantEmail ? [input.participantEmail] : []),
+    ],
+    baseUrl: input.baseUrl,
+  });
 
   return { sessionId: session.id, emailResults };
 }
@@ -638,6 +720,7 @@ export async function submitPresentationEvaluation(input: {
   sessionId?: string;
   presentationDate: string;
   panelistName: string;
+  panelistNik?: string;
   panelistEmail?: string;
   participantName: string;
   participantDept: string;
@@ -651,6 +734,13 @@ export async function submitPresentationEvaluation(input: {
   const { averageScore, dimensionAverages } = computeScoresSummary(input.scores);
   const participantName = input.participantName.trim();
   const participantKey = normalizeParticipantKey(participantName);
+  const cleanNik = input.panelistNik?.trim() || "";
+  const rawNote = input.additionalNote?.trim() || "";
+  const combinedNote = cleanNik
+    ? rawNote
+      ? `NIK Panelist: ${cleanNik} | ${rawNote}`
+      : `NIK Panelist: ${cleanNik}`
+    : rawNote || null;
 
   const created = await prisma.panelistCoachingEvaluation.create({
     data: {
@@ -667,7 +757,7 @@ export async function submitPresentationEvaluation(input: {
       strength: input.strength?.trim() || null,
       weakness: input.weakness?.trim() || null,
       conclusion: input.conclusion.trim(),
-      additionalNote: input.additionalNote?.trim() || null,
+      additionalNote: combinedNote,
       submittedById: input.submittedById ?? null,
     },
   });
@@ -681,6 +771,7 @@ export async function submitPresentationEvaluation(input: {
 
     const matched = assignments.find(
       (a) =>
+        (cleanNik && (a.panelistNik || "").trim() === cleanNik) ||
         (normEmail && (a.panelistEmail || "").toLowerCase() === normEmail) ||
         a.panelistName.trim().toLowerCase() === normPanelist
     );
@@ -1056,6 +1147,7 @@ export async function updatePresentationSession(
     location?: string | null;
     finalResult?: string | null;
     panelists?: AssignedPanelistInput[];
+    baseUrl?: string;
   }
 ) {
   const updated = await prisma.presentationSession.update({
@@ -1080,6 +1172,11 @@ export async function updatePresentationSession(
 
     const normalize = (v?: string | null) => (v || "").trim().toLowerCase();
     const matchedExistingIds = new Set<string>();
+    const assignmentsToNotify: Array<{
+      id: string;
+      panelistName: string;
+      panelistEmail: string | null;
+    }> = [];
 
     for (const p of input.panelists) {
       const pName = p.name.trim();
@@ -1094,7 +1191,8 @@ export async function updatePresentationSession(
 
       if (match) {
         matchedExistingIds.add(match.id);
-        await prisma.presentationPanelistAssignment.update({
+        const emailChanged = pEmail && normalize(match.panelistEmail) !== normalize(pEmail);
+        const updatedAssignment = await prisma.presentationPanelistAssignment.update({
           where: { id: match.id },
           data: {
             panelistName: pName,
@@ -1102,8 +1200,11 @@ export async function updatePresentationSession(
             panelistEmail: pEmail,
           },
         });
+        if ((!match.emailSent || emailChanged) && match.status === "PENDING") {
+          assignmentsToNotify.push(updatedAssignment);
+        }
       } else {
-        await prisma.presentationPanelistAssignment.create({
+        const createdAssignment = await prisma.presentationPanelistAssignment.create({
           data: {
             sessionId,
             panelistNik: p.nik?.trim() || null,
@@ -1112,6 +1213,7 @@ export async function updatePresentationSession(
             status: "PENDING",
           },
         });
+        assignmentsToNotify.push(createdAssignment);
       }
     }
 
@@ -1123,9 +1225,25 @@ export async function updatePresentationSession(
         where: { id: { in: toDeleteIds } },
       });
     }
+
+    if (assignmentsToNotify.length > 0) {
+      const currentAssignments = await prisma.presentationPanelistAssignment.findMany({
+        where: { sessionId },
+        select: { panelistEmail: true },
+      });
+      const emailResults = await sendPanelistAssignmentEmails({
+        session: updated,
+        assignments: assignmentsToNotify,
+        allAttendeeEmails: currentAssignments
+          .map((a) => a.panelistEmail || "")
+          .filter(Boolean),
+        baseUrl: input.baseUrl,
+      });
+      return { ...updated, emailResults };
+    }
   }
 
-  return updated;
+  return { ...updated, emailResults: [] as Array<{ name: string; sent: boolean; reason?: string }> };
 }
 
 export async function deletePresentationSession(sessionId: string) {

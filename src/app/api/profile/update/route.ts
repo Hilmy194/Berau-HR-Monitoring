@@ -39,18 +39,8 @@ export async function PATCH(req: Request) {
     const updated = await prisma.profile.update({
       where: { id: existing.id },
       data: {
-        ...(d.nik !== undefined ? { nik: d.nik } : {}),
-        ...(d.phone !== undefined ? { phone: d.phone } : {}),
-        ...(d.address !== undefined ? { address: d.address } : {}),
-        ...(d.birthDate !== undefined ? { birthDate: new Date(d.birthDate) } : {}),
-        ...(d.gender !== undefined ? { gender: d.gender } : {}),
-        ...(d.department !== undefined ? { department: d.department } : {}),
-        ...(d.position !== undefined ? { position: d.position } : {}),
-        ...(d.supervisorName !== undefined ? { supervisorName: d.supervisorName } : {}),
         ...(d.cvUrl !== undefined ? { cvUrl: d.cvUrl || null } : {}),
         ...(d.photoUrl !== undefined ? { photoUrl: d.photoUrl || null } : {}),
-        ...(d.emergencyContactName !== undefined ? { emergencyContactName: d.emergencyContactName } : {}),
-        ...(d.emergencyContactPhone !== undefined ? { emergencyContactPhone: d.emergencyContactPhone } : {}),
       },
     });
 

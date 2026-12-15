@@ -1,7 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { isRoutePermitted } from "@/lib/menu-catalogue";
 import { prisma } from "@/lib/prisma";
 
 export async function GET(request: NextRequest) {
+  const session = await getServerSession(authOptions);
+  if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!isRoutePermitted("/organization-development/certifications", session.user.role, session.user.allowedRoutes)) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
   try {
     const { searchParams } = new URL(request.url);
     const categoryNumber = searchParams.get("categoryNumber");

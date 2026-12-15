@@ -38,6 +38,7 @@ export function Topbar({ user, items, onNavigate }: TopbarProps) {
     ? (ROLE_LABELS[user.role as keyof typeof ROLE_LABELS] ?? user.role)
     : "Karyawan";
   const hasAssignedMenus = Array.isArray(user.allowedRoutes) && user.allowedRoutes.length > 0;
+  const hasLeaderWorkspaces = user.role === ROLE.MANAGER || hasAssignedMenus;
 
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b bg-background/95 backdrop-blur px-4 lg:px-8">
@@ -139,7 +140,7 @@ export function Topbar({ user, items, onNavigate }: TopbarProps) {
                 </Link>
               </DropdownMenuItem>
             )}
-            {!adminUser && hasAssignedMenus && (
+            {!adminUser && hasLeaderWorkspaces && (
               <DropdownMenuItem asChild>
                 <Link href="/employee-gateway" onClick={(event: MouseEvent<HTMLAnchorElement>) => onNavigate?.("/employee-gateway", event)} className="cursor-pointer font-medium text-emerald-800 bg-emerald-50/70 hover:bg-emerald-100/70">
                   <MenuSquare className="h-4 w-4 text-emerald-700" /> Pilih Workspace
@@ -148,7 +149,7 @@ export function Topbar({ user, items, onNavigate }: TopbarProps) {
             )}
             {!adminUser && (
               <DropdownMenuItem asChild>
-                <Link href="/trainings" onClick={(event: MouseEvent<HTMLAnchorElement>) => onNavigate?.("/trainings", event)} className="cursor-pointer">
+                <Link href="/dashboard" onClick={(event: MouseEvent<HTMLAnchorElement>) => onNavigate?.("/dashboard", event)} className="cursor-pointer">
                   <UserCircle className="h-4 w-4" /> My Employee Workspace
                 </Link>
               </DropdownMenuItem>

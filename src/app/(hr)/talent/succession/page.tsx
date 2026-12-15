@@ -1,5 +1,7 @@
 import { UsersRound, Trophy, ShieldCheck, Compass } from "lucide-react";
+import { redirect } from "next/navigation";
 import { requireAuth } from "@/lib/session";
+import { isRoutePermitted } from "@/lib/menu-catalogue";
 import { ModuleHero } from "@/components/admin/hr-module-ui";
 import {
   getSuccessionPipelineFromDb,
@@ -24,6 +26,9 @@ export const metadata = {
 
 export default async function SuccessionPlanningPage() {
   const session = await requireAuth();
+  if (!isRoutePermitted("/talent/succession", session.user.role, session.user.allowedRoutes)) {
+    redirect("/talent");
+  }
   const canEdit =
     isAdmin(session.user.role) ||
     (await canAccessWorkspace(session.user.id, session.user.role, WORKSPACE.TALENT, "EDITOR"));

@@ -56,10 +56,14 @@ export function CareerPathAiPanel({
   employeeId,
   initialAnalysis,
   targetCatalogMeta = [],
+  analyzeEndpoint = "/api/admin/talent-ai/analyze",
+  showJobDescriptionLink = true,
 }: {
   employeeId: string;
   initialAnalysis?: unknown;
   targetCatalogMeta?: CareerTargetMetadata[];
+  analyzeEndpoint?: string;
+  showJobDescriptionLink?: boolean;
 }) {
   const router = useRouter();
   const [analysis, setAnalysis] = useState<CareerPathAnalysis | null>(
@@ -87,7 +91,7 @@ export function CareerPathAiPanel({
   async function generate() {
     setLoading(true);
     try {
-      const response = await fetch("/api/admin/talent-ai/analyze", {
+      const response = await fetch(analyzeEndpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ analysisType: "CAREER_PATH", employeeId }),
@@ -187,7 +191,7 @@ export function CareerPathAiPanel({
                         <p className="mt-0.5 text-xs font-normal text-muted-foreground">
                           {meta ? `${meta.targetLayer ?? "-"}${meta.targetPsLevel ? ` · ${meta.targetPsLevel}` : ""}` : "Evaluasi AI"}
                         </p>
-                        {meta?.targetPositionId && (
+                        {showJobDescriptionLink && meta?.targetPositionId && (
                           <Link
                             href={`/organization-development/job-descriptions?search=${encodeURIComponent(item.targetPosition)}`}
                             className="mt-1 inline-block text-xs font-semibold text-emerald-700 hover:underline"

@@ -59,9 +59,19 @@ export default async function EmployeeLayout({ children }: { children: React.Rea
     session.user.name
   );
 
+  const isNewHire = session.user.role === ROLE.NEW_HIRE;
+  const selfServiceWithoutProfileHrefs = new Set([
+    "/dashboard",
+    "/trainings",
+    "/career-path",
+    "/current-gap",
+  ]);
+  const filteredByRole = NAV_ITEMS.employee.filter((item) =>
+    isNewHire ? true : item.href !== "/tasks"
+  );
   const baseNavItems = profile
-    ? [...NAV_ITEMS.employee]
-    : NAV_ITEMS.employee.filter((item) => item.href === "/trainings");
+    ? filteredByRole
+    : filteredByRole.filter((item) => selfServiceWithoutProfileHrefs.has(item.href));
 
   const navItems = isAssignedPanelist
     ? [
@@ -74,7 +84,8 @@ export default async function EmployeeLayout({ children }: { children: React.Rea
     <AppShell
       user={session.user}
       items={navItems}
-      workspaceLabel={profile ? undefined : "Portal Karyawan"}
+      workspaceLabel={isNewHire ? undefined : "Portal Karyawan"}
+      workspaceDescription={isNewHire ? undefined : "Employee Self-Service"}
     >
       {children}
     </AppShell>

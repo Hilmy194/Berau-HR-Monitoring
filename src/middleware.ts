@@ -37,7 +37,7 @@ export default withAuth(
     // The five HR workspaces have database-backed membership checks in their
     // server layouts. Only the access-management area itself remains global.
     const hasBackofficeAccess =
-      canAccessAdminPath(path, role) || (allowed ? isRoutePermitted(path, role, allowed) : false);
+      canAccessAdminPath(path, role) || isRoutePermitted(path, role, allowed);
     if ((path.startsWith("/admin") || path.startsWith("/recruitment")) && !hasBackofficeAccess) {
       return NextResponse.redirect(new URL(getDefaultDestination(role), origin));
     }
@@ -74,6 +74,8 @@ export default withAuth(
 export const config = {
   matcher: [
     "/dashboard/:path*",
+    "/career-path/:path*",
+    "/current-gap/:path*",
     "/tasks/:path*",
     "/presentation/:path*",
     "/coaching/:path*",

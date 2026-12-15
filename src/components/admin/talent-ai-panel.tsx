@@ -40,6 +40,8 @@ type TalentAiPanelProps = {
   candidateLabels?: Record<string, string>;
   candidateMetadata?: Record<string, CandidateMetadata>;
   buttonLabel?: string;
+  initialAnalysis?: unknown;
+  analyzeEndpoint?: string;
 };
 
 type SkillGap = {
@@ -115,18 +117,27 @@ type InsightResult = {
   };
 };
 
+function isInsightResult(value: unknown): value is InsightResult {
+  if (!value || typeof value !== "object") return false;
+  const candidate = value as Partial<InsightResult>;
+  return Boolean(candidate.id && candidate.result);
+}
+
 export function TalentAiPanel(props: TalentAiPanelProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [insight, setInsight] = useState<InsightResult | null>(null);
+  const [insight, setInsight] = useState<InsightResult | null>(
+    isInsightResult(props.initialAnalysis) ? props.initialAnalysis : null
+  );
   const { showLoading, hideLoading } = useGlobalLoading();
+  const analyzeEndpoint = props.analyzeEndpoint ?? "/api/admin/talent-ai/analyze";
 
   async function analyze() {
     setLoading(true);
     setError(null);
     showLoading("Menganalisis dengan AI", "Harmoni sedang membaca konteks talent dan menyusun insight.");
     try {
-      const response = await fetch("/api/admin/talent-ai/analyze", {
+      const response = await fetch(analyzeEndpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

@@ -42,8 +42,6 @@ function getLoginErrorMessage(errorCode: string | null | undefined): string | nu
       return "Gagal terhubung ke database lokal saat memverifikasi akun. Pastikan PostgreSQL lokal aktif.";
     case "ManualLoginDisabled":
       return "Login manual dinonaktifkan. Gunakan Google SSO.";
-    case "SessionExpired":
-      return "Sesi Anda berakhir karena tidak ada aktivitas (timeout 30 menit). Silakan login kembali.";
     case "InvalidCredentials":
       return "Email atau password salah.";
     case "OAuthSignin":

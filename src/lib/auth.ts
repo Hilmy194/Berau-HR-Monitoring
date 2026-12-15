@@ -189,14 +189,7 @@ async function provisionCorporateEmployeeUser(email: string, fallbackName?: stri
 }
 
 export const authOptions: NextAuthOptions = {
-  session: {
-    strategy: "jwt",
-    maxAge: 8 * 60 * 60, // 8 jam (1 hari kerja)
-    updateAge: 5 * 60, // refresh token tiap 5 menit saat aktif
-  },
-  jwt: {
-    maxAge: 8 * 60 * 60,
-  },
+  session: { strategy: "jwt" },
   pages: {
     signIn: "/login",
     signOut: "/signout",

@@ -1763,13 +1763,7 @@ export function isTalentRetentionName(name?: string | null): boolean {
   if (!name) return false;
   const norm = normalizeName(name);
   if (norm.length < 3) return false;
-  if (TALENT_NORMALIZED_SET.has(norm)) return true;
-  for (const talentNorm of TALENT_NORMALIZED_SET) {
-    if (talentNorm.length > 4 && (norm.includes(talentNorm) || talentNorm.includes(norm))) {
-      return true;
-    }
-  }
-  return false;
+  return TALENT_NORMALIZED_SET.has(norm);
 }
 
 export function isTalentRetentionNik(nik?: string | null): boolean {
@@ -1780,8 +1774,13 @@ export function isTalentRetentionNik(nik?: string | null): boolean {
 
 export function isTalentRetention(employee?: { nik?: string | null; name?: string | null } | null): boolean {
   if (!employee) return false;
-  if (employee.nik && isTalentRetentionNik(employee.nik)) return true;
-  if (employee.name && isTalentRetentionName(employee.name)) return true;
+  const cleanNik = employee.nik?.trim();
+  if (cleanNik && cleanNik !== "-") {
+    return isTalentRetentionNik(cleanNik);
+  }
+  if (employee.name) {
+    return isTalentRetentionName(employee.name);
+  }
   return false;
 }
 
@@ -1792,10 +1791,7 @@ export function getTalentRetentionInfo(identifier?: string | null): TalentRetent
   const byNik = ALL_TALENT_RETENTION.find((item) => item.nik === clean);
   if (byNik) return byNik;
 
-  // Check name
+  // Check exact normalized full name
   const norm = normalizeName(identifier);
-  return ALL_TALENT_RETENTION.find((item) => {
-    const itemNorm = normalizeName(item.name);
-    return itemNorm === norm || (itemNorm.length > 4 && (norm.includes(itemNorm) || itemNorm.includes(norm)));
-  });
+  return ALL_TALENT_RETENTION.find((item) => normalizeName(item.name) === norm);
 }

@@ -1624,40 +1624,67 @@ async function callGemini(context: SanitizedContext): Promise<AiOutput> {
   const responseSchema = toGeminiSchema(rawSchema);
 
   const apiKey = (process.env.GEMINI_API_KEY ?? "").trim();
-  const response = await fetchAiProvider(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-goog-api-key": apiKey,
+  const candidateModels = Array.from(
+    new Set([
+      model,
+      "gemini-2.5-flash",
+      "gemini-flash-latest",
+      "gemini-flash-lite-latest",
+    ])
+  );
+
+  const requestBody = JSON.stringify({
+    systemInstruction: { parts: [{ text: instructions }] },
+    contents: [{
+      role: "user",
+      parts: [{ text: JSON.stringify(context) }],
+    }],
+    generationConfig: {
+      temperature: 0,
+      topK: 1,
+      responseMimeType: "application/json",
+      responseSchema,
+      maxOutputTokens: outputTokenBudget(context),
     },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: instructions }] },
-      contents: [{
-        role: "user",
-        parts: [{ text: JSON.stringify(context) }],
-      }],
-      generationConfig: {
-        temperature: 0,
-        topK: 1,
-        responseMimeType: "application/json",
-        responseSchema,
-        maxOutputTokens: outputTokenBudget(context),
-      },
-    }),
   });
-  if (!response.ok) {
-    const errorText = await response.text().catch(() => "");
-    console.error(`Gemini API error [${response.status}]:`, errorText);
-    throw new Error(`Gemini API ${response.status}: ${errorText.slice(0, 150)}`);
+
+  let lastError: Error | null = null;
+  for (const modelCandidate of candidateModels) {
+    const response = await fetchAiProvider(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelCandidate)}:generateContent?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey,
+        },
+        body: requestBody,
+      }
+    );
+    if (!response.ok) {
+      const errorText = await response.text().catch(() => "");
+      console.error(`Gemini API error [${modelCandidate}] [${response.status}]:`, errorText);
+      lastError = new Error(`Gemini API ${response.status}: ${errorText.slice(0, 150)}`);
+      // Retry with fallback model when experiencing high demand (503), rate limit (429), or unavailable model (404)
+      if ([404, 429, 500, 502, 503, 504].includes(response.status)) {
+        continue;
+      }
+      throw lastError;
+    }
+    const payload = await response.json() as {
+      candidates?: Array<{ content?: { parts?: Array<{ text?: string; thought?: boolean }> } }>;
+    };
+    const parts = payload.candidates?.flatMap((candidate) => candidate.content?.parts ?? []) ?? [];
+    const textPart = parts.find((part) => part.text && !part.thought) ?? parts.find((part) => part.text);
+    const text = textPart?.text;
+    if (!text) {
+      lastError = new Error("AI output kosong.");
+      continue;
+    }
+    return validateAiOutput(JSON.parse(stripJsonFence(text)));
   }
-  const payload = await response.json() as {
-    candidates?: Array<{ content?: { parts?: Array<{ text?: string; thought?: boolean }> } }>;
-  };
-  const parts = payload.candidates?.flatMap((candidate) => candidate.content?.parts ?? []) ?? [];
-  const textPart = parts.find((part) => part.text && !part.thought) ?? parts.find((part) => part.text);
-  const text = textPart?.text;
-  if (!text) throw new Error("AI output kosong.");
-  return validateAiOutput(JSON.parse(stripJsonFence(text)));
+
+  throw lastError ?? new Error("Gemini API gagal merespons.");
 }
 
 function validateAiOutput(value: unknown): AiOutput {
@@ -2073,10 +2100,15 @@ async function fetchAiProvider(url: string, init: RequestInit) {
 
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
     try {
-      return await fetch(url, {
+      const response = await fetch(url, {
         ...init,
         signal: AbortSignal.timeout(TALENT_AI.requestTimeout),
       });
+      if ([429, 500, 502, 503, 504].includes(response.status) && attempt < attempts) {
+        await new Promise((resolve) => setTimeout(resolve, 600 * attempt));
+        continue;
+      }
+      return response;
     } catch (error) {
       lastError = error;
       if (attempt === attempts || isRequestTimeout(error)) throw error;

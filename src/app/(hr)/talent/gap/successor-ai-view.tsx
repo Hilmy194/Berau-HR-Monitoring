@@ -21,6 +21,10 @@ import { Card, CardContent } from "@/components/ui/card";
 import { TableShell } from "@/components/admin/hr-module-ui";
 import { TalentAiPanel } from "@/components/admin/talent-ai-panel";
 import {
+  SuccessorReadinessSelect,
+  SuccessorTargetSelect,
+} from "./successor-filter-controls";
+import {
   getSuccessionPipeline,
   type SuccessionTarget,
   type SuccessorCandidate,
@@ -143,45 +147,20 @@ export async function SuccessorAiView({ filters, isSuper, leaderScope }: Success
             <ShieldCheck className="h-4 w-4 text-purple-600" />
             Pilih Incumbent Posisi Kunci:
           </span>
-          <select
-            defaultValue={currentTarget.id}
-            onChange={(e) => {
-              if (typeof window !== "undefined") {
-                const url = new URL(window.location.href);
-                url.searchParams.set("mode", "successor");
-                url.searchParams.set("incumbent", e.target.value);
-                url.searchParams.delete("analyze");
-                window.location.href = url.toString();
-              }
-            }}
-            className="h-9 rounded-xl border border-slate-200 bg-slate-50/80 px-3 text-xs font-semibold text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-purple-500"
-          >
-            {pipeline.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.incumbentName} — {t.positionTitle} ({t.golongan})
-              </option>
-            ))}
-          </select>
+          <SuccessorTargetSelect
+            currentTargetId={currentTarget.id}
+            options={pipeline.map((t) => ({
+              id: t.id,
+              incumbentName: t.incumbentName,
+              positionTitle: t.positionTitle,
+              golongan: t.golongan,
+            }))}
+          />
         </div>
 
         <div className="flex items-center gap-2">
           {/* Readiness Filter */}
-          <select
-            defaultValue={readinessFilter}
-            onChange={(e) => {
-              if (typeof window !== "undefined") {
-                const url = new URL(window.location.href);
-                url.searchParams.set("mode", "successor");
-                url.searchParams.set("readiness", e.target.value);
-                window.location.href = url.toString();
-              }
-            }}
-            className="h-9 rounded-xl border border-slate-200 bg-slate-50/80 px-2.5 text-xs font-medium text-slate-700"
-          >
-            <option value="ALL">Semua Kesiapan</option>
-            <option value="READY_NOW">Hanya Ready Now</option>
-            <option value="READY_LATER">Hanya Ready Later</option>
-          </select>
+          <SuccessorReadinessSelect readinessFilter={readinessFilter} />
 
           {/* Quick link back to full succession directory */}
           <Button asChild variant="outline" size="sm" className="h-9 text-xs gap-1.5 border-slate-200">

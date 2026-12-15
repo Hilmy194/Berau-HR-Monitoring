@@ -9,10 +9,13 @@ import {
   ChevronRight,
   ChevronUp,
   Database,
+  Download,
   ExternalLink,
+  FileSpreadsheet,
   GraduationCap,
   Info,
   Layers,
+  Loader2,
   Search,
   ShieldCheck,
   SlidersHorizontal,
@@ -24,6 +27,7 @@ import {
   UsersRound,
   X,
 } from "lucide-react";
+import { toast } from "sonner";
 import type {
   TalentPoolCandidate,
   TalentPoolSummary,
@@ -63,6 +67,7 @@ export function TalentPoolDirectory({
   const [directorateFilter, setDirectorateFilter] = useState(ALL);
   const [retentionFilter, setRetentionFilter] = useState<"all" | "outside" | "retention">("all");
   const [page, setPage] = useState(1);
+  const [downloadingFormat, setDownloadingFormat] = useState<"xlsx" | "csv" | null>(null);
   const pageSize = 15;
 
   // Extract unique business units for filter dropdown
@@ -166,6 +171,52 @@ export function TalentPoolDirectory({
     setDirectorateFilter(ALL);
     setRetentionFilter("all");
     setPage(1);
+  };
+
+  const handleDownload = async (format: "xlsx" | "csv") => {
+    setDownloadingFormat(format);
+    try {
+      const params = new URLSearchParams({
+        year: String(targetYear),
+        retention: retentionFilter,
+        businessUnit: businessUnitFilter,
+        directorate: directorateFilter,
+        format,
+      });
+      if (selectedBox !== null) {
+        params.set("box", String(selectedBox));
+      }
+      if (searchQuery.trim()) {
+        params.set("q", searchQuery.trim());
+      }
+
+      const res = await fetch(`/api/talent/talent-pool/export?${params.toString()}`);
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        throw new Error(errJson.error || "Gagal mengunduh data Talent Pool.");
+      }
+
+      const blob = await res.blob();
+      const disposition = res.headers.get("Content-Disposition") || "";
+      const match = disposition.match(/filename="([^"]+)"/);
+      const filename =
+        match?.[1] ||
+        `talent-pool-${targetYear}-${retentionFilter}.${format}`;
+
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      toast.success(`Berhasil mengunduh ${filename}`);
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Terjadi kesalahan saat mengunduh data.");
+    } finally {
+      setDownloadingFormat(null);
+    }
   };
 
   return (
@@ -449,6 +500,42 @@ export function TalentPoolDirectory({
                 <X className="h-3.5 w-3.5" /> Reset
               </Button>
             )}
+
+            {/* Download Buttons */}
+            <div className="flex items-center gap-1.5">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={downloadingFormat !== null || filteredCandidates.length === 0}
+                onClick={() => handleDownload("xlsx")}
+                className="gap-1.5 rounded-xl border-emerald-300 bg-emerald-50 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 hover:text-emerald-900"
+                title="Unduh data sesuai filter aktif ke Excel (.xlsx) beserta ringkasan 12 Grids"
+              >
+                {downloadingFormat === "xlsx" ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <FileSpreadsheet className="h-3.5 w-3.5" />
+                )}
+                <span>{downloadingFormat === "xlsx" ? "Mengunduh..." : "Download Excel"}</span>
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={downloadingFormat !== null || filteredCandidates.length === 0}
+                onClick={() => handleDownload("csv")}
+                className="gap-1.5 rounded-xl border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                title="Unduh data sesuai filter aktif ke CSV"
+              >
+                {downloadingFormat === "csv" ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Download className="h-3.5 w-3.5" />
+                )}
+                <span>CSV</span>
+              </Button>
+            </div>
           </div>
         </div>
 
@@ -566,7 +653,12 @@ export function TalentPoolDirectory({
                         {box ? (
                           <div className="space-y-1">
                             <span
-                              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold shadow-sm ${box.badgeClass}`}
+                              className="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-bold shadow-sm"
+                              style={{
+                                backgroundColor: box.styleBg,
+                                color: box.styleText,
+                                borderColor: box.badgeColor,
+                              }}
                             >
                               Box {box.boxNumber}: {box.name}
                             </span>

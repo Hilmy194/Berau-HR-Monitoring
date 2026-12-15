@@ -16,8 +16,10 @@ import {
   ChevronDown,
   ChevronRight,
   Crown,
+  Download,
   FolderTree,
   Layers,
+  Loader2,
   Minimize2,
   Maximize2,
   Search,
@@ -26,6 +28,8 @@ import {
   Users,
   Briefcase,
 } from "lucide-react";
+import { toast } from "sonner";
+import { exportBcOrgTreePdf } from "@/lib/utils/org-tree-pdf";
 
 const LEVEL_STYLES: Record<
   BcOrgLevel,
@@ -325,6 +329,7 @@ export function BcOrgHierarchyView({ data }: { data: BcOrgStructureData }) {
   const [selectedDirectorate, setSelectedDirectorate] = useState("ALL");
   const [selectedBu, setSelectedBu] = useState("ALL");
   const [statusFilter, setStatusFilter] = useState("ALL");
+  const [exportingPdf, setExportingPdf] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>(() => {
     const initial: Record<string, boolean> = {};
@@ -372,6 +377,31 @@ export function BcOrgHierarchyView({ data }: { data: BcOrgStructureData }) {
     }
     filteredRoots.forEach(collect);
     setExpandedIds(next);
+  }
+
+  async function handleExportPdf() {
+    if (filteredRoots.length === 0) {
+      toast.error("Tidak ada struktur organisasi yang bisa diekspor.");
+      return;
+    }
+    setExportingPdf(true);
+    try {
+      const result = await exportBcOrgTreePdf({
+        roots: filteredRoots,
+        meta: {
+          directorate: selectedDirectorate,
+          bu: selectedBu,
+          status: statusFilter,
+          searchQuery,
+          updatedAt: data.updatedAt,
+        },
+      });
+      toast.success(`Berhasil mengunduh ${result.filename}`);
+    } catch {
+      toast.error("Gagal membuat PDF struktur organisasi.");
+    } finally {
+      setExportingPdf(false);
+    }
   }
 
   return (
@@ -457,6 +487,21 @@ export function BcOrgHierarchyView({ data }: { data: BcOrgStructureData }) {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={exportingPdf || filteredRoots.length === 0}
+                onClick={handleExportPdf}
+                className="h-8 gap-1.5 border-emerald-300 bg-emerald-50 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 hover:text-emerald-900"
+              >
+                {exportingPdf ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Download className="h-3.5 w-3.5" />
+                )}
+                {exportingPdf ? "Membuat PDF..." : "Download PDF"}
+              </Button>
               <Button
                 type="button"
                 variant="outline"

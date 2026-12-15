@@ -56,58 +56,14 @@ const modules = [
   },
   {
     id: "onboarding",
-    eyebrow: "Onboarding Transition",
-    title: "Onboarding",
+    eyebrow: "Recruitment & Onboarding",
+    title: "Recruitment",
     pic: "Aditya Subagyanto",
     description:
-      "Kelola Probation Monitoring: karyawan baru, task, coaching, presentation, dan kelulusan probation.",
+      "Kelola Rekrutmen & Probation Monitoring: kandidat, karyawan baru, task, coaching, presentation, dan kelulusan probation.",
     href: "/recruitment",
     icon: BriefcaseBusiness,
     number: "02",
-  },
-  {
-    id: "od",
-    eyebrow: "Org Architecture",
-    title: "Organization Development",
-    pic: "Anggi & Merita",
-    description:
-      "Struktur organisasi, required skills, dan job descriptions sebagai basis gap, mobility, dan IDP.",
-    href: "/organization-development",
-    icon: Network,
-    number: "03",
-  },
-  {
-    id: "talent",
-    eyebrow: "People Growth",
-    title: "Talent Management",
-    pic: "Merita",
-    description:
-      "Pemetaan 12-Box, Succession Planning posisi kritikal, Development Program (MDP/EDP/BDP/XDP), dan AI Career Path.",
-    href: "/talent",
-    icon: UsersRound,
-    number: "04",
-  },
-  {
-    id: "learning",
-    eyebrow: "Capability Building",
-    title: "Learning & Development",
-    pic: "Irwansyah",
-    description:
-      "Monitoring IDP 70-20-10, integrasi Katalog Pelatihan database, dan portal permohonan training karyawan.",
-    href: "/learning",
-    icon: GraduationCap,
-    number: "05",
-  },
-  {
-    id: "retire",
-    eyebrow: "Workforce Transition",
-    title: "Retirement",
-    pic: "Yoga",
-    description:
-      "Monitoring karyawan mendekati usia pensiun (MPP), sisa masa kerja, dan alih pengetahuan suksesi.",
-    href: "/retire",
-    icon: Hourglass,
-    number: "06",
   },
   {
     id: "goal-setting",
@@ -118,6 +74,50 @@ const modules = [
       "Monitoring SMART goals karyawan, PAT achievement, goal library, siklus penilaian, dan sinkronisasi Entomo.",
     href: "/organization-development/goal-setting",
     icon: Target,
+    number: "03",
+  },
+  {
+    id: "od",
+    eyebrow: "Org Architecture",
+    title: "Organization Development",
+    pic: "Anggi & Merita",
+    description:
+      "Struktur organisasi, required skills, dan job descriptions sebagai basis gap, mobility, dan IDP.",
+    href: "/organization-development",
+    icon: Network,
+    number: "04",
+  },
+  {
+    id: "talent",
+    eyebrow: "People Growth",
+    title: "Talent Management",
+    pic: "Merita",
+    description:
+      "Pemetaan 12-Box, Succession Planning posisi kritikal, Development Program (MDP/EDP/BDP/XDP), dan AI Career Path.",
+    href: "/talent",
+    icon: UsersRound,
+    number: "05",
+  },
+  {
+    id: "learning",
+    eyebrow: "Capability Building",
+    title: "Learning & Development",
+    pic: "Irwansyah",
+    description:
+      "Monitoring IDP 70-20-10, integrasi Katalog Pelatihan database, dan portal permohonan training karyawan.",
+    href: "/learning",
+    icon: GraduationCap,
+    number: "06",
+  },
+  {
+    id: "retire",
+    eyebrow: "Workforce Transition",
+    title: "Retirement",
+    pic: "Yoga",
+    description:
+      "Monitoring karyawan mendekati usia pensiun (MPP), sisa masa kerja, dan alih pengetahuan suksesi.",
+    href: "/retire",
+    icon: Hourglass,
     number: "07",
   },
 ] as const;

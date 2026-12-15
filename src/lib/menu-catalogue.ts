@@ -24,7 +24,7 @@ export const MENU_CATALOGUE: WorkspaceMenuItem[] = [
     icon: "LayoutDashboard",
     submenus: [
       { id: "dashboard:demographics", label: "Demografi & Karyawan", href: "/dashboard-monitoring", icon: "Users" },
-      { id: "dashboard:onboarding", label: "Onboarding", href: "/dashboard-monitoring/onboarding", icon: "BriefcaseBusiness" },
+      { id: "dashboard:onboarding", label: "Recruitment", href: "/dashboard-monitoring/onboarding", icon: "BriefcaseBusiness" },
       { id: "dashboard:od", label: "Organization Development", href: "/dashboard-monitoring/organization-development", icon: "Network" },
       { id: "dashboard:talent", label: "Talent Management", href: "/dashboard-monitoring/talent", icon: "UsersRound" },
       { id: "dashboard:learning", label: "Learning & Development", href: "/dashboard-monitoring/learning", icon: "GraduationCap" },
@@ -45,12 +45,12 @@ export const MENU_CATALOGUE: WorkspaceMenuItem[] = [
   },
   {
     id: "onboarding",
-    label: "Onboarding (Probation Monitoring)",
+    label: "Recruitment (Probation Monitoring)",
     href: "/recruitment",
-    description: "Probation monitoring, karyawan baru, task, presentation, coaching, report",
+    description: "Rekrutmen, probation monitoring, karyawan baru, task, presentation, coaching, report",
     icon: "BriefcaseBusiness",
     submenus: [
-      { id: "onboarding:overview", label: "Onboarding Overview", href: "/recruitment", icon: "BriefcaseBusiness" },
+      { id: "onboarding:overview", label: "Recruitment Overview", href: "/recruitment", icon: "BriefcaseBusiness" },
       { id: "onboarding:recruitment", label: "Rekrutmen", href: "/admin/recruitment", icon: "UserPlus" },
       { id: "onboarding:employees", label: "Probation Employees", href: "/admin/employees", icon: "UserRoundCheck" },
       { id: "onboarding:presentations", label: "Presentation", href: "/admin/presentations", icon: "Presentation" },
@@ -58,6 +58,19 @@ export const MENU_CATALOGUE: WorkspaceMenuItem[] = [
       { id: "onboarding:coaching", label: "Coaching", href: "/admin/coaching", icon: "MessagesSquare" },
       { id: "onboarding:notifications", label: "Notification", href: "/recruitment/notifications", icon: "BellRing" },
       { id: "onboarding:reports", label: "Reports", href: "/admin/reports", icon: "FileBarChart" },
+    ],
+  },
+  {
+    id: "goal-setting",
+    label: "Goal Setting",
+    href: "/organization-development/goal-setting",
+    description: "Monitoring SMART goals, PAT achievement, goal library, cycles, dan sync Entomo",
+    icon: "Target",
+    submenus: [
+      { id: "goal-setting:overview", label: "Goal Setting Overview", href: "/organization-development/goal-setting", icon: "Target" },
+      { id: "goal-setting:library", label: "Goal Library", href: "/organization-development/goal-setting/library", icon: "BookOpenCheck" },
+      { id: "goal-setting:cycles", label: "Goal Cycles", href: "/organization-development/goal-setting/cycles", icon: "Hourglass" },
+      { id: "goal-setting:synchronization", label: "Synchronization", href: "/organization-development/goal-setting/synchronization", icon: "RotateCcw" },
     ],
   },
   {
@@ -118,19 +131,6 @@ export const MENU_CATALOGUE: WorkspaceMenuItem[] = [
       { id: "retire:overview", label: "Retire Overview", href: "/retire", icon: "Hourglass" },
       { id: "retire:notifications", label: "Notifications", href: "/retire/notifications", icon: "BellRing" },
       { id: "retire:monitoring", label: "Retirement Monitoring", href: "/retire/retirement-monitoring", icon: "ClipboardList" },
-    ],
-  },
-  {
-    id: "goal-setting",
-    label: "Goal Setting",
-    href: "/organization-development/goal-setting",
-    description: "Monitoring SMART goals, PAT achievement, goal library, cycles, dan sync Entomo",
-    icon: "Target",
-    submenus: [
-      { id: "goal-setting:overview", label: "Goal Setting Overview", href: "/organization-development/goal-setting", icon: "Target" },
-      { id: "goal-setting:library", label: "Goal Library", href: "/organization-development/goal-setting/library", icon: "BookOpenCheck" },
-      { id: "goal-setting:cycles", label: "Goal Cycles", href: "/organization-development/goal-setting/cycles", icon: "Hourglass" },
-      { id: "goal-setting:synchronization", label: "Synchronization", href: "/organization-development/goal-setting/synchronization", icon: "RotateCcw" },
     ],
   },
 ];

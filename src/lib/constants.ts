@@ -112,16 +112,16 @@ export const NAV_ITEMS = {
     { label: "Notifications", href: "/notifications", icon: "BellRing" },
   ],
   admin: [
-    { label: "Onboarding", href: "/recruitment", icon: "BriefcaseBusiness" },
+    { label: "Recruitment", href: "/recruitment", icon: "BriefcaseBusiness" },
+    { label: "Goal Setting", href: "/organization-development/goal-setting", icon: "Target" },
     { label: "Organization Development", href: "/organization-development", icon: "Network" },
     { label: "Talent", href: "/talent", icon: "UsersRound" },
     { label: "Learning", href: "/learning", icon: "GraduationCap" },
     { label: "Retire", href: "/retire", icon: "Hourglass" },
-    { label: "Goal Setting", href: "/organization-development/goal-setting", icon: "Target" },
   ],
   dashboardMonitoring: [
     { label: "Demografi & Karyawan", href: "/dashboard-monitoring", icon: "Users" },
-    { label: "Onboarding", href: "/dashboard-monitoring/onboarding", icon: "BriefcaseBusiness" },
+    { label: "Recruitment", href: "/dashboard-monitoring/onboarding", icon: "BriefcaseBusiness" },
     { label: "Organization Development", href: "/dashboard-monitoring/organization-development", icon: "Network" },
     {
       label: "Talent Management",

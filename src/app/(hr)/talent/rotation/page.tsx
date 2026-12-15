@@ -7,7 +7,7 @@ import { Progress } from "@/components/ui/progress";
 import { TalentAiPanel } from "@/components/admin/talent-ai-panel";
 import { OdPositionFilterBar } from "@/components/admin/od-position-filter-bar";
 import { getOdTalentFilterOptions, getTalentPositionAiProfile, listOdMobilityRecommendations, type OdTalentMatchRow } from "@/lib/services/od-talent-matching.service";
-import { isTalentRetentionName } from "@/lib/data/talent-retention-list";
+import { isTalentRetention } from "@/lib/data/talent-retention-list";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/session";
 import { isRoutePermitted } from "@/lib/menu-catalogue";
@@ -281,7 +281,7 @@ async function CompetencyMobilityPage({
           </thead>
           <tbody className="divide-y">
             {rows.map((row) => {
-              const isTalent = isTalentRetentionName(row.employeeName);
+              const isTalent = isTalentRetention({ nik: row.employeeCode, name: row.employeeName });
               return (
                 <tr key={row.candidateId} className="align-top">
                   <td className="p-4 font-medium">

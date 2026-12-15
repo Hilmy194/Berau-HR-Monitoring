@@ -7,7 +7,10 @@ import {
   ChevronDown,
   ChevronUp,
   Download,
+  FileText,
   Filter,
+  ListTree,
+  Loader2,
   Maximize2,
   Minimize2,
   Network,
@@ -24,7 +27,20 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { toast } from "sonner";
+import {
+  exportReportingTreeDiagramPdf,
+  exportReportingTreeOutlinePdf,
+} from "@/lib/utils/org-tree-pdf";
 import type {
   ReportingStructureData,
   ReportingTreeNode,
@@ -48,6 +64,39 @@ export function ReportingStructureView({
   const [editingPosition, setEditingPosition] = useState<PositionData | null>(null);
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [exportingPdf, setExportingPdf] = useState<string | null>(null);
+
+  async function handleExportPdf(variant: "diagram-current" | "diagram-full" | "outline") {
+    if (filteredRoots.length === 0) {
+      toast.error("Tidak ada node struktur organisasi yang bisa diekspor.");
+      return;
+    }
+    setExportingPdf(variant);
+    try {
+      const meta = {
+        directorate: selectedDirectorate,
+        bu: selectedBu,
+        searchQuery,
+        latestPeriod: data.latestPeriod,
+        source: data.source,
+      };
+      const result =
+        variant === "outline"
+          ? await exportReportingTreeOutlinePdf({ roots: filteredRoots, meta })
+          : await exportReportingTreeDiagramPdf({
+              roots: filteredRoots,
+              mode: variant === "diagram-full" ? "full" : "current",
+              allExpanded,
+              expandedNodes,
+              meta,
+            });
+      toast.success(`Berhasil menyimpan ${result.filename} (${result.nodeCount} posisi)`);
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Gagal membuat file PDF struktur organisasi.");
+    } finally {
+      setExportingPdf(null);
+    }
+  }
 
   function handleEditNode(node: ReportingTreeNode) {
     setEditingPosition({
@@ -275,6 +324,62 @@ export function ReportingStructureView({
                 <Minimize2 className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">Tutup Semua</span>
               </Button>
+
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={exportingPdf !== null || filteredRoots.length === 0}
+                    className="h-8 px-2.5 text-xs gap-1.5 bg-white border-rose-200 text-rose-700 hover:bg-rose-50 hover:text-rose-800 whitespace-nowrap shrink-0"
+                    title="Simpan Struktur Organisasi ke PDF"
+                  >
+                    {exportingPdf ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Download className="h-3.5 w-3.5" />
+                    )}
+                    <span>{exportingPdf ? "Membuat PDF..." : "Simpan PDF"}</span>
+                    <ChevronDown className="h-3 w-3 opacity-70" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-64">
+                  <DropdownMenuLabel className="text-xs text-slate-500">
+                    Pilih Format PDF Struktur
+                  </DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    onClick={() => handleExportPdf("diagram-current")}
+                    className="cursor-pointer text-xs py-2"
+                  >
+                    <Network className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                    <div>
+                      <p className="font-semibold text-slate-800">Diagram Tree (Tampilan Saat Ini)</p>
+                      <p className="text-[11px] text-slate-500">Sesuai cabang yang sedang dibuka &amp; filter aktif</p>
+                    </div>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => handleExportPdf("diagram-full")}
+                    className="cursor-pointer text-xs py-2"
+                  >
+                    <FileText className="h-3.5 w-3.5 text-blue-600 shrink-0" />
+                    <div>
+                      <p className="font-semibold text-slate-800">Diagram Tree (Semua Cabang)</p>
+                      <p className="text-[11px] text-slate-500">Buka semua cabang pada filter aktif dalam 1 kanvas</p>
+                    </div>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => handleExportPdf("outline")}
+                    className="cursor-pointer text-xs py-2"
+                  >
+                    <ListTree className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+                    <div>
+                      <p className="font-semibold text-slate-800">Daftar Hirarki (A4 Siap Cetak)</p>
+                      <p className="text-[11px] text-slate-500">Format tabel bertingkat multi-halaman ukuran A4</p>
+                    </div>
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
 
               <Button
                 variant="default"

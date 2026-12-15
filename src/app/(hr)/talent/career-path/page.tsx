@@ -4,7 +4,7 @@ import { ModuleHero, TableShell } from "@/components/admin/hr-module-ui";
 import { listEmployeeDirectory, type EmployeeDirectoryItem } from "@/lib/services/employee-directory.service";
 import { formatDate } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
-import { isTalentRetentionName } from "@/lib/data/talent-retention-list";
+import { isTalentRetention } from "@/lib/data/talent-retention-list";
 import { getSession } from "@/lib/session";
 import { isSuperAdmin } from "@/lib/roles";
 import {
@@ -51,7 +51,7 @@ export default async function CareerPathPage({ searchParams }: { searchParams: P
           </thead>
           <tbody className="divide-y">
             {filteredEmployees.map((employee) => {
-              const isTalent = isTalentRetentionName(employee.name);
+              const isTalent = isTalentRetention({ nik: employee.nik, name: employee.name });
               return (
                 <tr key={employee.id} className="align-top hover:bg-emerald-50/50">
                   <td className="p-4 font-medium">
@@ -197,7 +197,7 @@ function filterEmployees(
     .filter((employee) => !filters.division || employee.division === filters.division)
     .filter((employee) => !filters.department || employee.department === filters.department)
     .filter((employee) => !filters.position || employee.position === filters.position)
-    .filter((employee) => !isSuper || !filters.talent || (filters.talent === "talent" ? isTalentRetentionName(employee.name) : !isTalentRetentionName(employee.name)))
+    .filter((employee) => !isSuper || !filters.talent || (filters.talent === "talent" ? isTalentRetention({ nik: employee.nik, name: employee.name }) : !isTalentRetention({ nik: employee.nik, name: employee.name })))
     .slice(0, Math.min(200, Math.max(10, Number(filters.peopleLimit ?? 80) || 80)));
 }
 

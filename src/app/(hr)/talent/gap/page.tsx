@@ -8,7 +8,7 @@ import { TalentAiPanel } from "@/components/admin/talent-ai-panel";
 import { CascadingFilterBar } from "@/components/admin/cascading-filter-bar";
 import { OdPositionFilterBar } from "@/components/admin/od-position-filter-bar";
 import { getEmployeeFilterOptions, listEmployeeMaster } from "@/lib/services/hr-modules.service";
-import { isTalentRetentionName } from "@/lib/data/talent-retention-list";
+import { isTalentRetention } from "@/lib/data/talent-retention-list";
 import { getSession } from "@/lib/session";
 import { isSuperAdmin } from "@/lib/roles";
 import {
@@ -139,7 +139,7 @@ export default async function TalentGapPage({ searchParams }: { searchParams: Pr
           </thead>
           <tbody className="divide-y">
             {paginatedRows.map((row) => {
-              const isTalent = isTalentRetentionName(row.employeeName);
+              const isTalent = isTalentRetention({ nik: row.employeeCode, name: row.employeeName });
               return (
                 <tr key={row.candidateId} className="align-top">
                   <td className="p-4 font-medium">
@@ -218,7 +218,7 @@ async function AiCurrentGapPage({
     .filter((employee) => !filters.department || employee.department === filters.department)
     .filter((employee) => !filters.position || employee.currentPosition === filters.position)
     .filter((employee) => !filters.employee || employee.name === filters.employee)
-    .filter((employee) => !isSuper || !filters.talent || (filters.talent === "talent" ? isTalentRetentionName(employee.name) : !isTalentRetentionName(employee.name)));
+    .filter((employee) => !isSuper || !filters.talent || (filters.talent === "talent" ? isTalentRetention({ nik: employee.employeeId, name: employee.name }) : !isTalentRetention({ nik: employee.employeeId, name: employee.name })));
   const selected = filters.analyze ? allEmployees.find((employee) => employee.profileId === filters.analyze) : undefined;
   const positionProfile = selected ? await getTalentPositionAiProfile(selected.currentPosition) : null;
 
@@ -311,7 +311,7 @@ async function AiCurrentGapPage({
           </thead>
           <tbody className="divide-y">
             {employees.map((employee) => {
-              const isTalent = isTalentRetentionName(employee.name);
+              const isTalent = isTalentRetention({ nik: employee.employeeId, name: employee.name });
               return (
                 <tr key={employee.profileId} className="hover:bg-emerald-50/60">
                   <td className="p-4 font-medium">

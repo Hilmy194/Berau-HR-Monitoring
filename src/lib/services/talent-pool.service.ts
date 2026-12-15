@@ -1,5 +1,9 @@
 import { prisma } from "@/lib/prisma";
-import { isTalentRetention } from "@/lib/data/talent-retention-list";
+import {
+  ALL_TALENT_RETENTION,
+  isTalentRetention,
+  normalizeName,
+} from "@/lib/data/talent-retention-list";
 
 export type Box12Id =
   | "box_1"
@@ -410,6 +414,138 @@ export async function listTalentPoolCandidates(targetYear: number = 2026): Promi
     ORDER BY p.employee_name ASC
   `);
 
+  const seenRetentionNiks = new Set<string>();
+  const seenRetentionNames = new Set<string>();
+  for (const r of rows) {
+    const nik = String(r.personnel_number || "").trim();
+    const norm = normalizeName(String(r.employee_name || ""));
+    if (isTalentRetention({ nik, name: r.employee_name })) {
+      if (nik) seenRetentionNiks.add(nik);
+      if (norm) seenRetentionNames.add(norm);
+    }
+  }
+
+  const missingRetention = ALL_TALENT_RETENTION.filter((item) => {
+    const nik = item.nik?.trim() || "";
+    const norm = normalizeName(item.name);
+    if (nik && seenRetentionNiks.has(nik)) return false;
+    if (norm && seenRetentionNames.has(norm)) return false;
+    return true;
+  });
+
+  if (missingRetention.length > 0) {
+    const missingNiks = missingRetention
+      .map((item) => item.nik?.trim())
+      .filter((n): n is string => Boolean(n));
+    const missingNames = missingRetention.map((item) => item.name.trim().toLowerCase());
+
+    const [fallbackProfiles, fallbackEmps, fallbackAssessments] = await Promise.all([
+      prisma.$queryRaw<any[]>`
+        SELECT DISTINCT ON (LOWER(btrim(employee_name)))
+          btrim(personnel_number) AS personnel_number,
+          btrim(employee_name) AS employee_name,
+          btrim(position_name) AS position_name,
+          btrim(business_unit) AS business_unit,
+          btrim(performance_category) AS performance_category,
+          btrim(potential_grow_category) AS potential_grow_category,
+          btrim(talent_class_12_box) AS talent_class_12_box,
+          pat_2025,
+          pat_2024,
+          pat_2023
+        FROM bq_raw.p_talent_profile
+        WHERE btrim(personnel_number) = ANY(${missingNiks})
+           OR LOWER(btrim(employee_name)) = ANY(${missingNames})
+        ORDER BY LOWER(btrim(employee_name)), talent_year DESC NULLS LAST
+      `.catch(() => []),
+      prisma.$queryRaw<any[]>`
+        SELECT DISTINCT ON (LOWER(btrim(employee_name)))
+          btrim(personnel_number) AS personnel_number,
+          btrim(employee_name) AS employee_name,
+          btrim(position_name) AS position_name,
+          btrim(ps_level) AS ps_level,
+          btrim(direktorat) AS direktorat,
+          btrim(divisi) AS divisi,
+          btrim(department) AS department,
+          btrim(business_unit) AS business_unit,
+          btrim(company) AS company
+        FROM bq_raw.p_emps
+        WHERE btrim(personnel_number) = ANY(${missingNiks})
+           OR LOWER(btrim(employee_name)) = ANY(${missingNames})
+        ORDER BY LOWER(btrim(employee_name)), data_period DESC NULLS LAST
+      `.catch(() => []),
+      prisma.$queryRaw<any[]>`
+        SELECT DISTINCT ON (LOWER(btrim(employee_name)))
+          btrim(personnel_number) AS personnel_number,
+          btrim(employee_name) AS employee_name,
+          iq_score,
+          iq_category,
+          disc,
+          disc_category,
+          matchup_result
+        FROM bq_raw.p_assessment_history
+        WHERE btrim(personnel_number) = ANY(${missingNiks})
+           OR LOWER(btrim(employee_name)) = ANY(${missingNames})
+        ORDER BY LOWER(btrim(employee_name)), assesment_date DESC NULLS LAST
+      `.catch(() => []),
+    ]);
+
+    const profileByNorm = new Map(
+      fallbackProfiles.map((r) => [normalizeName(String(r.employee_name || "")), r])
+    );
+    const empByNorm = new Map(
+      fallbackEmps.map((r) => [normalizeName(String(r.employee_name || "")), r])
+    );
+    const assessByNorm = new Map(
+      fallbackAssessments.map((r) => [normalizeName(String(r.employee_name || "")), r])
+    );
+
+    for (const item of missingRetention) {
+      const norm = normalizeName(item.name);
+      const prof = profileByNorm.get(norm);
+      const emp = empByNorm.get(norm);
+      const assess = assessByNorm.get(norm);
+
+      rows.push({
+        personnel_number: emp?.personnel_number || prof?.personnel_number || item.nik || "-",
+        employee_name: emp?.employee_name || prof?.employee_name || item.name,
+        position_name: emp?.position_name || prof?.position_name || item.title || "-",
+        ps_level: emp?.ps_level || item.golongan || "-",
+        business_unit:
+          (prof?.business_unit && prof.business_unit !== "-" ? prof.business_unit : null) ||
+          (emp?.business_unit && emp.business_unit !== "-" ? emp.business_unit : null) ||
+          (emp?.company && emp.company !== "-" ? emp.company : null) ||
+          "BERAU COAL",
+        direktorat:
+          (emp?.direktorat && emp.direktorat !== "-" ? emp.direktorat : null) ||
+          item.directorate ||
+          "-",
+        divisi:
+          (emp?.divisi && emp.divisi !== "-" ? emp.divisi : null) ||
+          item.division ||
+          "-",
+        department:
+          (emp?.department && emp.department !== "-" ? emp.department : null) ||
+          item.department ||
+          "-",
+        performance_category: prof?.performance_category || "-",
+        potential_grow_category: prof?.potential_grow_category || "-",
+        talent_class_12_box: prof?.talent_class_12_box || "-",
+        pat_2025: prof?.pat_2025 ?? null,
+        pat_2024: prof?.pat_2024 ?? null,
+        pat_2023: prof?.pat_2023 ?? null,
+        iq_score: assess?.iq_score ?? null,
+        iq_category: assess?.iq_category ?? null,
+        disc: assess?.disc ?? null,
+        disc_category: assess?.disc_category ?? null,
+        matchup_result: assess?.matchup_result ?? null,
+        _forcedRetention: true,
+      });
+    }
+    rows.sort((a, b) =>
+      String(a.employee_name || "").localeCompare(String(b.employee_name || ""), "id-ID")
+    );
+  }
+
   const boxCounts: Record<number, number> = {
     1: 0,
     2: 0,
@@ -433,7 +569,9 @@ export async function listTalentPoolCandidates(targetYear: number = 2026): Promi
   let totalRewardHighPerformer = 0;
 
   const candidates: TalentPoolCandidate[] = rows.map((r) => {
-    const isRetention = isTalentRetention({ nik: r.personnel_number, name: r.employee_name });
+    const isRetention =
+      Boolean(r._forcedRetention) ||
+      isTalentRetention({ nik: r.personnel_number, name: r.employee_name });
     if (isRetention) totalInRetention++;
     else totalOutsideRetention++;
 

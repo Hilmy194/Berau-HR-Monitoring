@@ -14,7 +14,7 @@ import { PromotionCharts, type PromotionChartData } from "@/components/admin/pro
 import { requireWorkspaceAccess } from "@/lib/session";
 import { canAccessWorkspace } from "@/lib/workspace-access";
 import { WORKSPACE } from "@/lib/workspaces";
-import { isTalentRetentionName } from "@/lib/data/talent-retention-list";
+import { isTalentRetention } from "@/lib/data/talent-retention-list";
 import { isSuperAdmin } from "@/lib/roles";
 
 export const metadata = { title: "Talent Promotion - Harmoni" };
@@ -193,7 +193,10 @@ export default async function PromotionPage({ searchParams }: { searchParams: Pr
               </tr>
             ) : null}
             {rows.map((row) => {
-              const isTalent = isTalentRetentionName(row.name);
+              const isTalent = isTalentRetention({
+                nik: "employeeId" in row ? row.employeeId : undefined,
+                name: row.name,
+              });
               const isSubCompleted = Boolean(row.isSubmissionCompleted);
               const is360 = Boolean(row.is360Completed);
               const isPres = Boolean(row.isPresentationCompleted);

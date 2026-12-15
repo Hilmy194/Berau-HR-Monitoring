@@ -1,13 +1,16 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Boxes, ChevronRight, CircleDot, Database, Loader2, Search, UsersRound } from "lucide-react";
+import { Boxes, ChevronRight, CircleDot, Database, Download, Loader2, Search, UsersRound } from "lucide-react";
+import { toast } from "sonner";
 import type { HrCoreOrgNode } from "@/lib/organization-forest";
 import type { HrCorePosition, HrCoreBusinessUnit, HrCoreSnapshotSummary } from "@/lib/services/hr-core-organization.service";
 import type { OrganizationStructureSource } from "@/lib/services/organization-structure.service";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { exportHrCoreForestPdf } from "@/lib/utils/org-tree-pdf";
 
 type BreadcrumbItem = { code: string; name: string; depth: number };
 
@@ -20,7 +23,27 @@ export function HrCoreOrgChart({ roots, totalUnits, businessUnits, snapshot, sou
   const [positions, setPositions] = useState<HrCorePosition[]>([]);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
+  const [exportingPdf, setExportingPdf] = useState(false);
   const visibleRoots = useMemo(() => filterForest(roots, query), [roots, query]);
+
+  async function handleExportPdf() {
+    if (!visibleRoots.length) return;
+    setExportingPdf(true);
+    try {
+      const result = await exportHrCoreForestPdf({
+        roots: visibleRoots,
+        selectedNode: selected,
+        selectedPositions: positions,
+        query,
+        lastLoad: snapshot.lastLoad,
+      });
+      toast.success(`Berhasil menyimpan ${result.filename} (${result.nodeCount} org-unit)`);
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Gagal menyimpan PDF struktur organisasi.");
+    } finally {
+      setExportingPdf(false);
+    }
+  }
   const selectedBusinessUnit = businessUnits.find((unit) => unit.code === breadcrumb[0]?.code);
   useEffect(() => {
     if (!selected) return;
@@ -62,10 +85,23 @@ export function HrCoreOrgChart({ roots, totalUnits, businessUnits, snapshot, sou
               <CardTitle className="flex items-center gap-2 text-lg"><Boxes className="h-5 w-5 text-emerald-700" />Struktur organisasi</CardTitle>
               <p className="mt-1 text-xs text-muted-foreground">{roots.length} akar · {totalUnits} org-unit aktif</p>
             </div>
-            <label className="relative block sm:w-72">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <Input aria-label="Cari unit organisasi" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Cari nama atau kode unit" className="bg-white pl-9" />
-            </label>
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="relative block sm:w-72">
+                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <Input aria-label="Cari unit organisasi" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Cari nama atau kode unit" className="bg-white pl-9" />
+              </label>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={exportingPdf || visibleRoots.length === 0}
+                onClick={handleExportPdf}
+                className="h-9 gap-1.5 bg-white text-xs font-semibold text-rose-700 border-rose-200 hover:bg-rose-50 hover:text-rose-800"
+              >
+                {exportingPdf ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
+                <span>{exportingPdf ? "Membuat PDF..." : "Simpan PDF"}</span>
+              </Button>
+            </div>
           </div>
         </CardHeader>
         <CardContent className="p-3 sm:p-5">

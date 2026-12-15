@@ -1758,6 +1758,15 @@ export function normalizeName(name: string): string {
 
 const TALENT_NORMALIZED_SET = new Set(ALL_TALENT_RETENTION.map((item) => normalizeName(item.name)));
 const TALENT_NIK_SET = new Set(ALL_TALENT_RETENTION.map((item) => item.nik).filter(Boolean) as string[]);
+const RETENTION_NIK_ALIASES: Record<string, string> = {
+  // Yoyok Nurprasetiyo Hadi Pramono transitioned from NIK 21000547 to 10001721 in 202608+
+  "10001721": "21000547",
+};
+
+function resolveCanonicalRetentionNik(nik?: string | null): string {
+  const clean = (nik ?? "").trim();
+  return RETENTION_NIK_ALIASES[clean] ?? clean;
+}
 
 export function isTalentRetentionName(name?: string | null): boolean {
   if (!name) return false;
@@ -1768,8 +1777,8 @@ export function isTalentRetentionName(name?: string | null): boolean {
 
 export function isTalentRetentionNik(nik?: string | null): boolean {
   if (!nik) return false;
-  const clean = nik.trim();
-  return TALENT_NIK_SET.has(clean);
+  const canonical = resolveCanonicalRetentionNik(nik);
+  return TALENT_NIK_SET.has(canonical);
 }
 
 export function isTalentRetention(employee?: { nik?: string | null; name?: string | null } | null): boolean {
@@ -1786,9 +1795,9 @@ export function isTalentRetention(employee?: { nik?: string | null; name?: strin
 
 export function getTalentRetentionInfo(identifier?: string | null): TalentRetentionItem | undefined {
   if (!identifier) return undefined;
-  const clean = identifier.trim();
+  const canonical = resolveCanonicalRetentionNik(identifier);
   // Check NIK first
-  const byNik = ALL_TALENT_RETENTION.find((item) => item.nik === clean);
+  const byNik = ALL_TALENT_RETENTION.find((item) => item.nik === canonical);
   if (byNik) return byNik;
 
   // Check exact normalized full name

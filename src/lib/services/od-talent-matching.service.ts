@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { DIRECTORATES } from "@/lib/constants";
 import { isMobilityPositionEligible } from "@/lib/position-hierarchy";
-import { isTalentRetentionName } from "@/lib/data/talent-retention-list";
+import { isTalentRetention } from "@/lib/data/talent-retention-list";
 
 export type OdTalentFilters = {
   q?: string;
@@ -351,7 +351,7 @@ export async function listOdCareerPathPeople(filters: OdTalentFilters = {}): Pro
     .filter((candidate) => !filters.level || normalizePositionLevel(candidate.currentPosition, candidate.currentPositionGroup) === filters.level)
     .filter((candidate) => {
       if (!filters.talent) return true;
-      const isTalent = isTalentRetentionName(candidate.employeeName);
+      const isTalent = isTalentRetention({ nik: candidate.employeeCode, name: candidate.employeeName });
       return filters.talent === "talent" ? isTalent : !isTalent;
     })
     .filter((candidate) => !keyword || [
@@ -748,7 +748,7 @@ function matchesFilters(row: OdTalentMatchRow, filters: OdTalentFilters) {
   }
   if (filters.competencyCategory && !row.competencyGaps.some((gap) => gap.competencyCategory === filters.competencyCategory)) return false;
   if (filters.talent) {
-    const isTalent = isTalentRetentionName(row.employeeName);
+    const isTalent = isTalentRetention({ nik: row.employeeCode, name: row.employeeName });
     if (filters.talent === "talent" && !isTalent) return false;
     if (filters.talent === "non_talent" && isTalent) return false;
   }

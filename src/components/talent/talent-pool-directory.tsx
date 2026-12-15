@@ -501,41 +501,23 @@ export function TalentPoolDirectory({
               </Button>
             )}
 
-            {/* Download Buttons */}
-            <div className="flex items-center gap-1.5">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={downloadingFormat !== null || filteredCandidates.length === 0}
-                onClick={() => handleDownload("xlsx")}
-                className="gap-1.5 rounded-xl border-emerald-300 bg-emerald-50 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 hover:text-emerald-900"
-                title="Unduh data sesuai filter aktif ke Excel (.xlsx) beserta ringkasan 12 Grids"
-              >
-                {downloadingFormat === "xlsx" ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <FileSpreadsheet className="h-3.5 w-3.5" />
-                )}
-                <span>{downloadingFormat === "xlsx" ? "Mengunduh..." : "Download Excel"}</span>
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={downloadingFormat !== null || filteredCandidates.length === 0}
-                onClick={() => handleDownload("csv")}
-                className="gap-1.5 rounded-xl border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                title="Unduh data sesuai filter aktif ke CSV"
-              >
-                {downloadingFormat === "csv" ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Download className="h-3.5 w-3.5" />
-                )}
-                <span>CSV</span>
-              </Button>
-            </div>
+            {/* Download Excel Button */}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={downloadingFormat !== null || filteredCandidates.length === 0}
+              onClick={() => handleDownload("xlsx")}
+              className="gap-1.5 rounded-xl border-emerald-300 bg-emerald-50 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 hover:text-emerald-900"
+              title="Unduh data sesuai filter aktif ke Excel (.xlsx) beserta ringkasan 12 Grids"
+            >
+              {downloadingFormat === "xlsx" ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <FileSpreadsheet className="h-3.5 w-3.5" />
+              )}
+              <span>{downloadingFormat === "xlsx" ? "Mengunduh..." : "Download Excel"}</span>
+            </Button>
           </div>
         </div>
 

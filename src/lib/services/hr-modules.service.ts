@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { listBigQueryDevelopmentPrograms } from "./bq-employee.service";
 import { listTalentDevelopmentCandidates, rankTalentCandidates } from "./talent-development.service";
 import { isMobilityPositionEligible } from "@/lib/position-hierarchy";
-import { isTalentRetentionName } from "@/lib/data/talent-retention-list";
+import { isTalentRetention } from "@/lib/data/talent-retention-list";
 
 export type ModuleFilters = {
   q?: string;
@@ -1353,7 +1353,7 @@ function filterEmployees(employees: EmployeeMaster[], filters: ModuleFilters) {
   const selectedBu = filters.businessUnit ?? filters.bu;
   return employees.filter((employee) => matchesOrgFilters(employee, filters)
     && (!filters.employee || employee.name === filters.employee)
-    && (!filters.talent || (filters.talent === "talent" ? isTalentRetentionName(employee.name) : !isTalentRetentionName(employee.name)))
+    && (!filters.talent || (filters.talent === "talent" ? isTalentRetention({ nik: employee.employeeId, name: employee.name }) : !isTalentRetention({ nik: employee.employeeId, name: employee.name })))
     && (!selectedBu || selectedBu === "ALL" || (
       selectedBu.toUpperCase() === "MTL" ? employee.businessUnit.toUpperCase().includes("MUTIARA TANJUNG LESTARI") :
       selectedBu.toUpperCase() === "BERAU COAL" ? employee.businessUnit.toUpperCase().includes("BERAU COAL") :

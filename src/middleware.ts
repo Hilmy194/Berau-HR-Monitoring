@@ -29,11 +29,6 @@ export default withAuth(
     const allowed = Array.isArray(token?.allowedRoutes) ? (token.allowedRoutes as string[]) : null;
     const origin = resolvePublicOrigin(req);
 
-    // Redirect logged-in users away from auth pages
-    if (path === "/login" && token) {
-      return NextResponse.redirect(new URL(getDefaultDestination(role), origin));
-    }
-
     // The five HR workspaces have database-backed membership checks in their
     // server layouts. Only the access-management area itself remains global.
     const hasBackofficeAccess =

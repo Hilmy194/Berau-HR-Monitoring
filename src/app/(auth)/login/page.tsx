@@ -10,8 +10,11 @@ export const dynamic = "force-dynamic";
 
 export default async function LoginPage() {
   const session = await getServerSession(authOptions);
-  if (session?.user?.id) {
-    redirect(getDefaultDestination(session.user.role));
+  if (session?.user?.id && session?.user?.role) {
+    const dest = getDefaultDestination(session.user.role);
+    if (dest !== "/login") {
+      redirect(dest);
+    }
   }
   const manualLoginEnabled = process.env.ENABLE_MANUAL_LOGIN === "true";
   return (

@@ -287,20 +287,25 @@ export const authOptions: NextAuthOptions = {
       return true;
     },
     async jwt({ token, user }) {
-      if (user) {
-        token.id = user.id;
-        token.role = (user as { role?: string }).role ?? token.role;
-        token.email = user.email ?? token.email;
-        token.name = user.name ?? token.name;
-        token.allowedRoutes =
-          (user as { allowedRoutes?: string[] | null }).allowedRoutes ?? token.allowedRoutes ?? null;
+      const userWithRole = user as { id?: string; role?: string; allowedRoutes?: string[] | null } | undefined;
+      const email = (user?.email ?? (token.email as string | undefined))?.toLowerCase().trim();
+      const lastSynced = typeof token.roleSyncedAt === "number" ? token.roleSyncedAt : 0;
+
+      // For Credentials sign-in, `user` already carries DB id/role/allowedRoutes.
+      if (userWithRole?.role) {
+        token.id = userWithRole.id ?? token.id;
+        token.role = userWithRole.role;
+        token.email = user?.email ?? token.email;
+        token.name = user?.name ?? token.name;
+        token.allowedRoutes = userWithRole.allowedRoutes ?? null;
         token.roleSyncedAt = Date.now();
         return token;
       }
 
-      const lastSynced = typeof token.roleSyncedAt === "number" ? token.roleSyncedAt : 0;
-      const email = (token.email as string | undefined)?.toLowerCase().trim();
-      if (email && Date.now() - lastSynced > 5 * 60 * 1000) {
+      // For Google OAuth sign-in (`user` has no `role`) or periodic 5-min refresh,
+      // always resolve the DB user, role, and Dakar supervisor status.
+      const needsSync = Boolean(user) || !token.role || Date.now() - lastSynced > 5 * 60 * 1000;
+      if (email && needsSync) {
         try {
           const registeredUser = await findRegisteredUserByEmail(email);
           if (registeredUser) {
